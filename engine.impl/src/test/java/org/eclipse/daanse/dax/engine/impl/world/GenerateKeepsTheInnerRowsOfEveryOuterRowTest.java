@@ -46,11 +46,15 @@ class GenerateKeepsTheInnerRowsOfEveryOuterRowTest {
         store.fact("Boardings").at("Station", line, station).value("Passengers", passengers).add();
     }
 
+    /** Two hierarchies of one dimension, whose cross join the cube narrows to the pairs a row holds. */
+    private static final World ELBE = TheRowsOfADimensionTableTest.elbe();
+
     private final Dax dax = new Dax();
 
     @AfterAll
     static void close() {
         HARZ.close();
+        ELBE.close();
     }
 
     private List<List<Object>> rows(String generate) throws Exception {
@@ -73,6 +77,18 @@ class GenerateKeepsTheInnerRowsOfEveryOuterRowTest {
                         Arrays.asList(BROCKEN, "Schierke", 400L), Arrays.asList(SELKETAL, "Alexisbad", null),
                         Arrays.asList(SELKETAL, "Brocken", null), Arrays.asList(SELKETAL, "Gernrode", 150L),
                         Arrays.asList(SELKETAL, "Schierke", null));
+    }
+
+    @Test
+    void theRowsOfAnotherHierarchyOfTheDimensionAreKeptToo() throws Exception {
+        assertThat(dax.ask(ELBE.connection(), """
+                EVALUATE GENERATE(VALUES('Ferry'[State]), ADDCOLUMNS(VALUES('Ferry'[Operator]), "T", [Trips]))
+                ORDER BY 'Ferry'[State], 'Ferry'[Operator]
+                """).rows().stream().map(row -> row.stream().map(v -> v instanceof Number n ? (Object) n.longValue() : v)
+                .toList()).toList()).containsExactly(Arrays.asList("Sachsen", "Elbfähren Ost", 95L),
+                        Arrays.asList("Sachsen", "Elbfähren West", null),
+                        Arrays.asList("Sachsen-Anhalt", "Elbfähren Ost", null),
+                        Arrays.asList("Sachsen-Anhalt", "Elbfähren West", 35L));
     }
 
     @Test
