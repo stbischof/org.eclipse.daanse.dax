@@ -73,6 +73,8 @@ import org.eclipse.daanse.dax.model.api.expression.NumericLiteral;
 import org.eclipse.daanse.dax.model.api.expression.Parameter;
 import org.eclipse.daanse.dax.model.api.expression.RowConstructor;
 import org.eclipse.daanse.dax.model.api.expression.Scalar;
+import org.eclipse.daanse.dax.model.api.expression.NotExpression;
+import org.eclipse.daanse.dax.model.api.expression.SignExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringLiteral;
 import org.eclipse.daanse.dax.model.api.expression.TableConstructor;
 import org.eclipse.daanse.dax.model.api.expression.VariableReference;
@@ -1070,7 +1072,7 @@ public final class Binder {
     /** @return whether a filter argument is a condition, as {@code 'Product'[Category] = "Bikes"} */
     private static boolean isCondition(DaxExpression argument) {
         return argument instanceof BooleanExpression || argument instanceof LogicalExpression
-                || argument instanceof FunctionCall call
+                || argument instanceof NotExpression || argument instanceof FunctionCall call
                         && List.of("NOT", "AND", "OR").contains(call.functionName().toUpperCase(Locale.ROOT));
     }
 
@@ -1111,6 +1113,7 @@ public final class Binder {
             collectColumns(logical.left(), columns);
             collectColumns(logical.right(), columns);
         }
+        case NotExpression not -> collectColumns(not.operand(), columns);
         case FunctionCall call -> {
             for (DaxExpression argument : call.arguments()) {
                 collectColumns(argument, columns);
@@ -2027,11 +2030,11 @@ public final class Binder {
     private ScalarPlan scalar(DaxExpression expression, List<DaxColumn> row) throws DaxSemanticException {
         return switch (expression) {
         case NumericLiteral number -> new Constant(number(number.value()));
+        case SignExpression sign -> signed(sign, row);
+        case NotExpression not -> new Not(scalar(not.operand(), row));
         case StringLiteral string -> new Constant(string.value());
         case BooleanLiteral bool -> new Constant(bool.value());
         case DateTimeLiteral dateTime -> new Constant(dateTime.value());
-        case Keyword keyword when keyword.name().equalsIgnoreCase("TRUE") -> new Constant(Boolean.TRUE);
-        case Keyword keyword when keyword.name().equalsIgnoreCase("FALSE") -> new Constant(Boolean.FALSE);
         case FunctionCall call when call.functionName().equalsIgnoreCase("ISBLANK") ->
             new IsBlank(scalar(onlyArgument(call, "ISBLANK takes one value"), row));
         case FunctionCall call when call.functionName().equalsIgnoreCase("NOT") ->
@@ -2044,8 +2047,6 @@ public final class Binder {
         case FunctionCall call when call.functionName().equalsIgnoreCase("COUNTROWS") -> countRows(call, row);
         case FunctionCall call when call.arguments().isEmpty() -> switch (call.functionName().toUpperCase(Locale.ROOT)) {
             case "BLANK" -> new Constant(null);
-            case "TRUE" -> new Constant(Boolean.TRUE);
-            case "FALSE" -> new Constant(Boolean.FALSE);
             default -> throw notSupported("the function " + call.functionName() + where(row));
             };
         case BooleanExpression comparison when comparison.operator() == BooleanOperator.IN -> in(comparison, row);
@@ -2181,6 +2182,30 @@ public final class Binder {
 
     private static String where(List<DaxColumn> row) {
         return row == null ? " where a constant is expected" : " in a row condition";
+    }
+
+    /** @return a signed value: a sign before a number is a constant number */
+    private ScalarPlan signed(SignExpression sign, List<DaxColumn> row) throws DaxSemanticException {
+        ScalarPlan operand = scalar(sign.operand(), row);
+        if (sign.operator() == SignExpression.SignOperator.PLUS) {
+            return operand;
+        }
+        if (operand instanceof Constant constant) {
+            switch (constant.value()) {
+            case Long value -> {
+                return new Constant(-value);
+            }
+            case Double value -> {
+                return new Constant(-value);
+            }
+            case BigDecimal value -> {
+                return new Constant(value.negate());
+            }
+            default -> {
+            }
+            }
+        }
+        throw notSupported("the sign of a value that is no number" + where(row));
     }
 
     private static Object number(BigDecimal value) {

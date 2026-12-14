@@ -72,6 +72,25 @@ class RoundTripTest {
     }
 
     @Test
+    void aPowerAsTheBaseKeepsItsParenthesesAndAsTheExponentNeedsNone() throws Exception {
+        assertThat(unparser.unparseDaxStatement(parse("EVALUATE ROW(\"x\", (2 ^ 3) ^ 2, \"y\", 2 ^ (3 ^ 2))")))
+                .isEqualTo("EVALUATE ROW(\"x\", (2 ^ 3) ^ 2, \"y\", 2 ^ 3 ^ 2)");
+    }
+
+    @Test
+    void notStandsBeforeAComparisonAndAParenthesizedAnd() throws Exception {
+        assertThat(unparser.unparseDaxStatement(parse(
+                "EVALUATE FILTER('Sales', NOT 'Sales'[A] = 1 && NOT ('Sales'[B] && 'Sales'[C]) && NOT(TRUE()))")))
+                .isEqualTo("EVALUATE FILTER('Sales', NOT 'Sales'[A] = 1 && NOT ('Sales'[B] && 'Sales'[C]) && NOT true)");
+    }
+
+    @Test
+    void anOrInsideAnAndKeepsItsParenthesesAndAnAndInsideAnOrNeedsNone() throws Exception {
+        assertThat(unparser.unparseDaxStatement(parse("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || (0 && 0))")))
+                .isEqualTo("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || 0 && 0)");
+    }
+
+    @Test
     void testDefineBlock() throws Exception {
         String dax = "DEFINE MEASURE 'Sales'[Total] = SUM('Sales'[Amount]), VAR __min = 1000 "
                 + "EVALUATE 'Sales' ORDER BY 'Sales'[Amount] DESC, 'Sales'[Status] START AT (5, \"a\")";
@@ -80,7 +99,7 @@ class RoundTripTest {
                 DEFINE
                     MEASURE 'Sales'[Total] = SUM('Sales'[Amount])
                     VAR __min = 1000
-                EVALUATE 'Sales' ORDER BY 'Sales'[Amount] DESC, 'Sales'[Status] ASC START AT (5, "a")""");
+                EVALUATE 'Sales' ORDER BY 'Sales'[Amount] DESC, 'Sales'[Status] ASC START AT 5, "a\"""");
     }
 
     @ParameterizedTest
@@ -91,10 +110,13 @@ class RoundTripTest {
             "EVALUATE FILTER('Sales', 'Sales'[Date] >= dt\"2024-01-31\" && 'Sales'[Date] < dt\"2024-02-01T10:30:00\")", //
             "EVALUATE FILTER('Sales', ('Sales'[A] = 1 || 'Sales'[B] = 2) && true)", //
             "EVALUATE FILTER('Sales', 'Sales'[A] || ('Sales'[B] && 'Sales'[C]))", //
+            "EVALUATE FILTER('Sales', ('Sales'[A] || 'Sales'[B]) && 'Sales'[C])", //
             "EVALUATE FILTER('Sales', ('Sales'[A] = 1) = false)", //
             "EVALUATE FILTER('Sales', 'Sales'[Status] IN {\"A\", \"B\"})", //
             "EVALUATE {(1, \"a\", true), (2, \"b\", false)}", //
             "EVALUATE {1, 2.5, 3}", //
+            "EVALUATE {1.5e-3, 2E3, .5}", //
+            "EVALUATE {-1, - -1, +2, -2 ^ 2, (-2) ^ 2, 2 ^ -1, -2 * 3, -(1 + 2), 1 - -2}", //
             "EVALUATE ROW(\"x\", 1 - (2 - 3), \"y\", (1 - 2) - 3, \"z\", 2 ^ (3 ^ 2))", //
             "EVALUATE ROW(\"x\", \"a\" & (1 + 2) & [Measure])", //
             "EVALUATE TOPN(10, 'Sales', 'Sales'[Amount], DESC)", //
@@ -105,6 +127,9 @@ class RoundTripTest {
             "DEFINE COLUMN 'Sales'[Category] = IF('Sales'[Amount] > 100, \"High\", \"Low\") EVALUATE 'Sales'", //
             "EVALUATE 'Product' ORDER BY 'Product'[ProductKey] START AT 50", //
             "EVALUATE 'Product' ORDER BY 'Product'[ProductKey] START AT ((1 + 2) * 3)", //
+            "EVALUATE 'Sales' ORDER BY 'Sales'[Year], 'Sales'[Region] START AT 2024, \"West\"", //
+            "EVALUATE 'Sales' ORDER BY 'Sales'[Year], 'Sales'[Region] START AT 2024", //
+            "EVALUATE {'My ''quoted'' Table'[Col]] name]}", //
             "EVALUATE 'A' EVALUATE 'B' ORDER BY 'B'[X] DESC", //
             "EVALUATE VAR x = 1 RETURN ROW(\"Value\", x)", //
             "EVALUATE VAR x = 1 VAR y = x * 2 RETURN ROW(\"Value\", (VAR z = y RETURN z) + 1)", //

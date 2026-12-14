@@ -79,7 +79,7 @@ INJECT FunctionCall :
 // #TableConstructor above: a call with a single argument, e.g. ALL('Sales'),
 // would otherwise risk collapsing to just that argument.
 FunctionCall#FunctionCall :
-   < IDENTIFIER >
+   ( < IDENTIFIER > | < DOTTED_NAME > )
    < LPAREN >
    [ Expression ( < COMMA > Expression )* ]
    < RPAREN >
@@ -90,7 +90,7 @@ FunctionCall#FunctionCall :
 // FunctionCall requires that IDENTIFIER be immediately followed by LPAREN;
 // anything else starting with IDENTIFIER is a bare Keyword instead.
 FunctionCallLA#scan :
-   < IDENTIFIER > < LPAREN >
+   ( < IDENTIFIER > | < DOTTED_NAME > ) < LPAREN >
 ;
 
 INJECT Keyword :
@@ -174,6 +174,42 @@ ParameterReference#void :
    ]
 ;
 
+// TRUE or FALSE, with or without the parentheses of the function form,
+// TRUE(); the parentheses push no node, so the value stays a plain
+// BooleanLiteral.
+TruthValue#void :
+   ( < TRUE > | < FALSE > )
+   [
+      SCAN 2 {getToken(2).getType() == TokenType.RPAREN} =>
+      {setTokensAreNodes(false);} < LPAREN > < RPAREN > {setTokensAreNodes(true);}
+   ]
+;
+
+INJECT UnquotedEntity :
+   implements org.eclipse.daanse.dax.model.api.expression.Entity
+{
+   public String name() {
+      return firstChildOfType(FunctionName.class).getImage();
+   }
+}
+
+// A table whose name needs no quotes may stand without them before a
+// column, e.g. Sales[Amount] for 'Sales'[Amount]: the same Identifier of an
+// Entity and a Scalar.
+UnquotedEntityLA#scan :
+   < IDENTIFIER > < COLUMN_REFERENCE >
+;
+
+UnquotedEntity#UnquotedEntity :
+   < IDENTIFIER >
+;
+
+UnquotedEntityReference#void :
+   UnquotedEntity
+   < COLUMN_REFERENCE >
+   #Identifier(2)
+;
+
 // Void: a primary expression is always represented by whichever concrete
 // node matched; no separate wrapper node is created. A parenthesized
 // expression, e.g. (5 + 4), is likewise transparent: the parens are pure
@@ -197,6 +233,8 @@ PrimaryExpression#void :
    |
    SCAN FunctionCallLA => FunctionCall
    |
+   SCAN UnquotedEntityLA => UnquotedEntityReference
+   |
    SCAN {isVariableInScope(getToken(1).getImage())} => VariableReference
    |
    SCAN {isTableDefined(getToken(1).getImage())} => TableReference
@@ -211,9 +249,7 @@ PrimaryExpression#void :
    |
    < NUMERIC_LITERAL >
    |
-   < TRUE >
-   |
-   < FALSE >
+   TruthValue
    |
    < DATE_TIME_LITERAL >
    |
@@ -260,26 +296,57 @@ INJECT ArithmeticExpression :
 // tier when its own operator does not appear at all, exactly like
 // ArithmeticExpression already did before this tier split.
 
-// Tightest: exponentiation. Folds left-associatively like the other tiers,
-// so 3 ^ 2 ^ 2 currently builds (3 ^ 2) ^ 2; most languages (and DAX) treat
-// ^ as right-associative (3 ^ (2 ^ 2)) - no test exercises a ^ chain yet,
-// so this is a known, not-yet-addressed gap, consistent in spirit with the
-// left-associative-only folding used everywhere else in this grammar so far.
-PowerExpression :
-   PrimaryExpression
-   (
-      < CARET >
-      PrimaryExpression
-      #ArithmeticExpression(3)
-   )*
+INJECT SignExpression :
+   import org.eclipse.daanse.dax.model.api.expression.SignExpression.SignOperator;
+   implements org.eclipse.daanse.dax.model.api.expression.SignExpression
+{
+   public SignOperator operator() {
+      return firstChildOfType(ArithmeticOperatorToken.class).getType() == TokenType.MINUS ? SignOperator.MINUS
+            : SignOperator.PLUS;
+   }
+
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression operand() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+// A sign, -1 or -[Amount]: as the DAX operator table orders them it binds
+// looser than ^ and tighter than * and /, so -2 ^ 2 is -(2 ^ 2) and -2 * 3
+// is (-2) * 3. Signs stack (- -1, written with a space: -- starts a
+// comment). Without a sign the tier collapses to its PowerExpression.
+SignExpression :
+   ( < PLUS > | < MINUS > ) SignExpression
+   |
+   PowerExpression
 ;
 
-// Middle: multiplication/division bind tighter than +/- but looser than ^.
-MultiplicativeExpression :
+// The exponent of ^ may carry a sign of its own, e.g. 2 ^ -1, and is itself
+// a power: ^ groups to the right.
+PowerOperand#void :
+   ( < PLUS > | < MINUS > ) PowerOperand #SignExpression(2)
+   |
    PowerExpression
+;
+
+// Tightest: exponentiation. It groups to the right, as Analysis Services
+// answers 2 ^ 3 ^ 2 with 512: the exponent is the power on its right
+// (PowerOperand above).
+PowerExpression :
+   PrimaryExpression
+   [
+      < CARET >
+      PowerOperand
+      #ArithmeticExpression(3)
+   ]
+;
+
+// Middle: multiplication/division bind tighter than +/- but looser than ^
+// and a sign.
+MultiplicativeExpression :
+   SignExpression
    (
       ( < ASTERISK > | < SLASH > )
-      PowerExpression
+      SignExpression
       #ArithmeticExpression(3)
    )*
 ;
@@ -402,20 +469,46 @@ INJECT LogicalExpression :
    }
 }
 
-// No #void: SMART_NODE_CREATION collapses this to its single
-// BooleanExpression child when there is no && or ||. #LogicalExpression(3)
-// folds left-associatively on repetition, same as ArithmeticExpression, so
-// a && b && c builds (a && b) && c. && and || share one precedence level
-// for now (no "AND binds tighter than OR" yet), consistent with how the
-// arithmetic operators are currently flattened to one level too.
+// The two logical levels: && binds tighter than ||, as Analysis Services
+// answers TRUE() || FALSE() && FALSE() with TRUE. Both produce the one
+// LogicalExpression node type via #LogicalExpression(3) and fold
+// left-associatively, a && b && c is (a && b) && c; each collapses to its
+// single child when its operator does not appear (SMART_NODE_CREATION).
 // BooleanExpression as the operand makes comparison/arithmetic bind tighter
 // than logical combination, e.g. [Amount] > 100 && [Country] = "US" is
 // ([Amount] > 100) && ([Country] = "US").
-LogicalExpression :
+INJECT NotExpression :
+   implements org.eclipse.daanse.dax.model.api.expression.NotExpression
+{
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression operand() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+// NOT, as Analysis Services answers NOT TRUE(): looser than a comparison,
+// tighter than &&, so NOT [A] IN {1} is NOT ([A] IN {1}) and NOT(x) is the
+// operator before a parenthesized value. Without NOT the tier collapses to
+// its BooleanExpression.
+NotExpression :
+   < NOT > NotExpression
+   |
    BooleanExpression
+;
+
+AndExpression :
+   NotExpression
    (
-      ( < AND > | < OR > )
-      BooleanExpression
+      < AND >
+      NotExpression
+      #LogicalExpression(3)
+   )*
+;
+
+LogicalExpression :
+   AndExpression
+   (
+      < OR >
+      AndExpression
       #LogicalExpression(3)
    )*
 ;

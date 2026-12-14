@@ -1,0 +1,1 @@
+EVALUATE INDEX(1, ALL('Date'[Month]), ORDERBY('Date'[MonthKey], DESC))

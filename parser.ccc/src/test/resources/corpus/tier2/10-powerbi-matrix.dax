@@ -1,0 +1,13 @@
+DEFINE
+    VAR __DS0Core = SUMMARIZECOLUMNS(
+        ROLLUPADDISSUBTOTAL('Product'[Line], "IsGrandTotalRowTotal"),
+        ROLLUPADDISSUBTOTAL('Date'[Year], "IsGrandTotalColumnTotal"),
+        "SumAmount", CALCULATE(SUM('Sales'[Amount]), ALLSELECTED('Markets'))
+    )
+    VAR __DS0PrimaryWindowed = TOPN(502, __DS0Core, [IsGrandTotalRowTotal], 0, 'Product'[Line], 1)
+    VAR __DS0Intersection = SUMMARIZE(__DS0Core, 'Date'[Year], [IsGrandTotalColumnTotal])
+    VAR __DS0BodyLimited = SUBSTITUTEWITHINDEX(__DS0PrimaryWindowed, "ColumnIndex", __DS0Intersection, 'Date'[Year], ASC)
+EVALUATE NATURALLEFTOUTERJOIN(__DS0PrimaryWindowed, __DS0BodyLimited)
+ORDER BY [IsGrandTotalRowTotal] DESC, 'Product'[Line]
+EVALUATE SUMMARIZE(__DS0Intersection, 'Date'[Year])
+ORDER BY 'Date'[Year]

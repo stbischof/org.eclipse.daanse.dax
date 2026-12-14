@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.eclipse.daanse.dax.model.api.ColumnDefinition;
 import org.eclipse.daanse.dax.model.api.DaxStatement;
@@ -1805,7 +1806,7 @@ class ParserTest {
 
     @Test
     void testStartAtWithMultipleParenthesizedValuesMatchesOrderByItemsPositionally() throws DaxParserException {
-        // more than one START AT value must be parenthesized, like a
+        // a START AT list may stand in parentheses, like a
         // RowConstructor's explicit multi-column form
         String dax = "EVALUATE 'Product' ORDER BY 'Product'[Category] ASC, 'Product'[ProductKey] DESC "
                 + "START AT (\"Bikes\", 50)";
@@ -1841,23 +1842,33 @@ class ParserTest {
     }
 
     @Test
-    void testStartAtWithFewerValuesThanOrderByColumnsThrows() {
-        // two ORDER BY columns but only one START AT value: ambiguous which
-        // column it starts by, so this is rejected rather than silently
-        // leaving the second column's start value undetermined
+    void testStartAtWithFewerValuesThanOrderByColumnsStartsTheLaterColumnsAtTheirBeginning()
+            throws DaxParserException {
+        // two ORDER BY columns but one START AT value: DAX takes it for the
+        // first column; the second starts at its beginning
         String dax = """
                 EVALUATE 'Sales'
                 ORDER BY 'Sales'[CustomerID] ASC, 'Sales'[OrderDate] DESC
-                START AT (100)""";
-        assertThatExceptionOfType(DaxParserException.class)
-                .isThrownBy(() -> new DaxParserWrapper(dax).parseDaxStatement());
+                START AT 100""";
+        List<OrderByItem> items = new DaxParserWrapper(dax).parseDaxStatement().evaluateStatements().get(0)
+                .orderBy();
+        assertThat(((NumericLiteral) items.get(0).startAt().orElseThrow()).value()).isEqualTo(new BigDecimal("100"));
+        assertThat(items.get(1).startAt()).isEmpty();
+    }
+
+    @Test
+    void testStartAtTakesItsValuesAsABareList() throws DaxParserException {
+        String dax = "EVALUATE 'Sales' ORDER BY 'Sales'[Year], 'Sales'[Region] START AT 2024, \"West\"";
+        List<OrderByItem> items = new DaxParserWrapper(dax).parseDaxStatement().evaluateStatements().get(0)
+                .orderBy();
+        assertThat(((NumericLiteral) items.get(0).startAt().orElseThrow()).value()).isEqualTo(new BigDecimal("2024"));
+        assertThat(((StringLiteral) items.get(1).startAt().orElseThrow()).value()).isEqualTo("West");
     }
 
     @Test
     void testStartAtWithMoreValuesThanOrderByColumnsThrows() {
-        // one ORDER BY column but two START AT values: DAX does not define
-        // what to do with the leftover value, so this is rejected too, not
-        // silently ignored
+        // one ORDER BY column but two START AT values: DAX allows one value per
+        // column at most
         String dax = """
                 EVALUATE 'Sales'
                 ORDER BY 'Sales'[CustomerID] ASC

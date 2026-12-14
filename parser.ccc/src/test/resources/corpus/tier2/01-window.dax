@@ -1,0 +1,1 @@
+EVALUATE WINDOW(1, ABS, 3, ABS, ALL('Date'[Month]), ORDERBY('Date'[MonthKey], ASC))

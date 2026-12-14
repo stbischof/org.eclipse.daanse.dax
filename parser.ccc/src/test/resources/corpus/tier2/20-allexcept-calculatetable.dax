@@ -1,0 +1,3 @@
+DEFINE
+    MEASURE 'Sales'[AllExc] = CALCULATE([Total], ALLEXCEPT('Markets', 'Markets'[Country]))
+EVALUATE CALCULATETABLE('Sales', 'Sales'[Amount] > 0)

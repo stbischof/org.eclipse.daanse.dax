@@ -23,6 +23,10 @@ import org.eclipse.daanse.dax.parser.api.DaxParserException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * The ccc parser behind the parser api, for one text: a statement, an EVALUATE or an expression. A text the caller
+ * gives that does not parse is the caller's error, carried by the exception; the parser logs it at debug only.
+ */
 public class DaxParserWrapper implements org.eclipse.daanse.dax.parser.api.DaxParser {
 
     private static final Logger logger = LoggerFactory.getLogger(DaxParserWrapper.class);
@@ -33,17 +37,15 @@ public class DaxParserWrapper implements org.eclipse.daanse.dax.parser.api.DaxPa
                 dax != null ? dax.length() : 0);
 
         if (dax == null) {
-            logger.error("DAX statement is null");
             throw new DaxParserException("statement must not be null");
         } else if (dax.length() == 0) {
-            logger.error("DAX statement is empty");
             throw new DaxParserException("statement must not be empty");
         }
         try {
             delegate = new DaxParser(dax);
             logger.debug("DaxParserWrapper created successfully");
         } catch (Exception e) {
-            logger.error("Failed to create DaxParser delegate", e);
+            logger.debug("Failed to create DaxParser delegate", e);
             throw new DaxParserException("Failed to create parser", e);
         }
     }
@@ -58,7 +60,7 @@ public class DaxParserWrapper implements org.eclipse.daanse.dax.parser.api.DaxPa
                     result.evaluateStatements().size());
             return result;
         } catch (Exception e) {
-            logger.error("Failed to parse DAX statement", e);
+            logger.debug("Failed to parse DAX statement", e);
             throw toDaxParserException(e);
         } finally {
             dump();
@@ -74,7 +76,7 @@ public class DaxParserWrapper implements org.eclipse.daanse.dax.parser.api.DaxPa
             logger.debug("Successfully parsed EVALUATE statement");
             return result;
         } catch (Exception e) {
-            logger.error("Failed to parse EVALUATE statement", e);
+            logger.debug("Failed to parse EVALUATE statement", e);
             throw toDaxParserException(e);
         } finally {
             dump();
@@ -85,13 +87,17 @@ public class DaxParserWrapper implements org.eclipse.daanse.dax.parser.api.DaxPa
     public DaxExpression parseExpression() throws DaxParserException {
         logger.debug("Parsing DAX expression");
         try {
-            // ExpressionRoot requires EOF, so trailing garbage is a parse error
+            // ExpressionRoot requires EOF, so trailing garbage is a parse error; the end-of-input token it consumed
+            // last stands on the node stack above the expression
             delegate.ExpressionRoot();
+            if (!(delegate.peekNode() instanceof DaxExpression)) {
+                delegate.popNode();
+            }
             DaxExpression result = (DaxExpression) delegate.peekNode();
             logger.debug("Successfully parsed DAX expression: {}", result.getClass().getSimpleName());
             return result;
         } catch (Exception e) {
-            logger.error("Failed to parse DAX expression", e);
+            logger.debug("Failed to parse DAX expression", e);
             throw toDaxParserException(e);
         } finally {
             dump();
