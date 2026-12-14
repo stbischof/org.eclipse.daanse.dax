@@ -260,6 +260,37 @@ INJECT ArithmeticExpression :
 // tier when its own operator does not appear at all, exactly like
 // ArithmeticExpression already did before this tier split.
 
+INJECT SignExpression :
+   import org.eclipse.daanse.dax.model.api.expression.SignExpression.SignOperator;
+   implements org.eclipse.daanse.dax.model.api.expression.SignExpression
+{
+   public SignOperator operator() {
+      return firstChildOfType(ArithmeticOperatorToken.class).getType() == TokenType.MINUS ? SignOperator.MINUS
+            : SignOperator.PLUS;
+   }
+
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression operand() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+// A sign, -1 or -[Amount]: as the DAX operator table orders them it binds
+// looser than ^ and tighter than * and /, so -2 ^ 2 is -(2 ^ 2) and -2 * 3
+// is (-2) * 3. Signs stack (- -1, written with a space: -- starts a
+// comment). Without a sign the tier collapses to its PowerExpression.
+SignExpression :
+   ( < PLUS > | < MINUS > ) SignExpression
+   |
+   PowerExpression
+;
+
+// The exponent of ^ may carry a sign of its own, e.g. 2 ^ -1.
+PowerOperand#void :
+   ( < PLUS > | < MINUS > ) PowerOperand #SignExpression(2)
+   |
+   PrimaryExpression
+;
+
 // Tightest: exponentiation. Folds left-associatively like the other tiers,
 // so 3 ^ 2 ^ 2 currently builds (3 ^ 2) ^ 2; most languages (and DAX) treat
 // ^ as right-associative (3 ^ (2 ^ 2)) - no test exercises a ^ chain yet,
@@ -269,17 +300,18 @@ PowerExpression :
    PrimaryExpression
    (
       < CARET >
-      PrimaryExpression
+      PowerOperand
       #ArithmeticExpression(3)
    )*
 ;
 
-// Middle: multiplication/division bind tighter than +/- but looser than ^.
+// Middle: multiplication/division bind tighter than +/- but looser than ^
+// and a sign.
 MultiplicativeExpression :
-   PowerExpression
+   SignExpression
    (
       ( < ASTERISK > | < SLASH > )
-      PowerExpression
+      SignExpression
       #ArithmeticExpression(3)
    )*
 ;

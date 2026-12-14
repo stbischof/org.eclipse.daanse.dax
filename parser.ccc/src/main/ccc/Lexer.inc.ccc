@@ -186,7 +186,7 @@ TOKEN :
 
 // A DAX numeric literal, e.g. 42, 3.14, .5 or 1.5e-3: digits with an
 // optional fraction, or a fraction alone, and an optional exponent. No
-// leading sign; that belongs to unary expression grammar once it exists.
+// leading sign: -1 is a SignExpression (Expressions.inc.ccc).
 TOKEN :
    < #DIGIT : ["0"-"9"] >
    |

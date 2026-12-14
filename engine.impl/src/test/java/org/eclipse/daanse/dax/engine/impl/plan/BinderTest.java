@@ -655,6 +655,16 @@ class BinderTest {
     }
 
     @Test
+    void aSignedNumberIsAConstant() throws Exception {
+        ConstantTable whole = (ConstantTable) single("EVALUATE {-1, +2, - -3}");
+        ConstantTable decimal = (ConstantTable) single("EVALUATE {-2.5}");
+
+        assertThat(whole.rows()).as("the signed whole numbers").containsExactly(List.of(-1L), List.of(2L),
+                List.of(3L));
+        assertThat(decimal.rows()).as("a signed decimal").containsExactly(List.of(-2.5));
+    }
+
+    @Test
     void severalHierarchiesOfATableWithAMeasure() throws Exception {
         assertThat(single("EVALUATE SUMMARIZECOLUMNS('Store'[City], 'Store'[Type], \"S\", [Sales Amount])"))
                 .isInstanceOf(Summarize.class);

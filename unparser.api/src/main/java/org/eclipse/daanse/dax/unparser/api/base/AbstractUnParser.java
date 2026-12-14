@@ -42,6 +42,7 @@ import org.eclipse.daanse.dax.model.api.expression.NumericLiteral;
 import org.eclipse.daanse.dax.model.api.expression.Parameter;
 import org.eclipse.daanse.dax.model.api.expression.RowConstructor;
 import org.eclipse.daanse.dax.model.api.expression.Scalar;
+import org.eclipse.daanse.dax.model.api.expression.SignExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringLiteral;
 import org.eclipse.daanse.dax.model.api.expression.TableConstructor;
@@ -104,8 +105,9 @@ public abstract class AbstractUnParser implements UnParser {
     private static final int PREC_STRING = 3;
     private static final int PREC_ADDITIVE = 4;
     private static final int PREC_MULTIPLICATIVE = 5;
-    private static final int PREC_POWER = 6;
-    private static final int PREC_PRIMARY = 7;
+    private static final int PREC_SIGN = 6;
+    private static final int PREC_POWER = 7;
+    private static final int PREC_PRIMARY = 8;
 
     // Rendering contexts of expressions that stand alone at the end of a
     // clause, i.e. are not nested inside another expression or followed by
@@ -329,6 +331,7 @@ public abstract class AbstractUnParser implements UnParser {
         case VarExpression var -> appendVarExpression(sb, var, context);
         case VariableReference variable -> sb.append(variable.name());
         case TableReference table -> sb.append(table.name());
+        case SignExpression sign -> appendSign(sb, sign);
         case ArithmeticExpression arithmetic -> appendBinary(sb, arithmetic.left(),
                 arithmeticOperator(arithmetic.operator()), arithmetic.right(), precedence(arithmetic), false);
         case StringExpression string -> appendBinary(sb, string.left(), "&", string.right(), PREC_STRING, false);
@@ -367,9 +370,25 @@ public abstract class AbstractUnParser implements UnParser {
         }
     }
 
+    /**
+     * Renders a sign before its operand, the operand parenthesized where it
+     * binds weaker than the sign; two signs in a row stand apart, since
+     * {@code --} starts a comment.
+     */
+    protected void appendSign(StringBuilder sb, SignExpression sign) {
+        sb.append(sign.operator() == SignExpression.SignOperator.MINUS ? '-' : '+');
+        StringBuilder operand = new StringBuilder();
+        appendOperand(operand, sign.operand(), PREC_SIGN, false);
+        if (operand.length() > 0 && (operand.charAt(0) == '-' || operand.charAt(0) == '+')) {
+            sb.append(' ');
+        }
+        sb.append(operand);
+    }
+
     protected static int precedence(DaxExpression expression) {
         return switch (expression) {
         case VarExpression e -> PREC_VAR;
+        case SignExpression e -> PREC_SIGN;
         case LogicalExpression e -> PREC_LOGICAL;
         case BooleanExpression e -> PREC_COMPARISON;
         case StringExpression e -> PREC_STRING;

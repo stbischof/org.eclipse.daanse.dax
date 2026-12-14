@@ -73,6 +73,7 @@ import org.eclipse.daanse.dax.model.api.expression.NumericLiteral;
 import org.eclipse.daanse.dax.model.api.expression.Parameter;
 import org.eclipse.daanse.dax.model.api.expression.RowConstructor;
 import org.eclipse.daanse.dax.model.api.expression.Scalar;
+import org.eclipse.daanse.dax.model.api.expression.SignExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringLiteral;
 import org.eclipse.daanse.dax.model.api.expression.TableConstructor;
 import org.eclipse.daanse.dax.model.api.expression.VariableReference;
@@ -2027,6 +2028,7 @@ public final class Binder {
     private ScalarPlan scalar(DaxExpression expression, List<DaxColumn> row) throws DaxSemanticException {
         return switch (expression) {
         case NumericLiteral number -> new Constant(number(number.value()));
+        case SignExpression sign -> signed(sign, row);
         case StringLiteral string -> new Constant(string.value());
         case BooleanLiteral bool -> new Constant(bool.value());
         case DateTimeLiteral dateTime -> new Constant(dateTime.value());
@@ -2181,6 +2183,30 @@ public final class Binder {
 
     private static String where(List<DaxColumn> row) {
         return row == null ? " where a constant is expected" : " in a row condition";
+    }
+
+    /** @return a signed value: a sign before a number is a constant number */
+    private ScalarPlan signed(SignExpression sign, List<DaxColumn> row) throws DaxSemanticException {
+        ScalarPlan operand = scalar(sign.operand(), row);
+        if (sign.operator() == SignExpression.SignOperator.PLUS) {
+            return operand;
+        }
+        if (operand instanceof Constant constant) {
+            switch (constant.value()) {
+            case Long value -> {
+                return new Constant(-value);
+            }
+            case Double value -> {
+                return new Constant(-value);
+            }
+            case BigDecimal value -> {
+                return new Constant(value.negate());
+            }
+            default -> {
+            }
+            }
+        }
+        throw notSupported("the sign of a value that is no number" + where(row));
     }
 
     private static Object number(BigDecimal value) {
