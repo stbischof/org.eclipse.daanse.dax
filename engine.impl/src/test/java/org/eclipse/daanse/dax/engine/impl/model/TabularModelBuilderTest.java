@@ -381,4 +381,16 @@ class TabularModelBuilderTest {
         }
         return call;
     }
+
+    @Test
+    void aStoredMeasureWithoutAnAggregatorIsTypedByTheAggregatorItAnswers() {
+        StoredMeasure measure = mock(StoredMeasure.class);
+        org.eclipse.daanse.olap.api.aggregator.Aggregator count = mock(
+                org.eclipse.daanse.olap.api.aggregator.Aggregator.class);
+        when(count.getName()).thenReturn("count");
+        when(measure.getPropertyValue("AGGREGATION_TYPE")).thenReturn(count);
+
+        assertThat(TabularModelBuilder.measureType(measure)).isEqualTo(DaxType.INTEGER);
+        assertThat(TabularModelBuilder.measureType(mock(StoredMeasure.class))).as("neither").isEqualTo(DaxType.DECIMAL);
+    }
 }

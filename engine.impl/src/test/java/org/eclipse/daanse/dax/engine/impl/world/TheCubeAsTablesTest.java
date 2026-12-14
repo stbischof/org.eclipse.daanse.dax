@@ -45,7 +45,11 @@ class TheCubeAsTablesTest {
     private static final LevelColumns HARBOUR = new LevelColumns(List.of(column("harbour_id", ValueKind.INTEGER)),
             column("harbour_name", ValueKind.STRING), null, column("jetty_m", ValueKind.INTEGER), List.of(), null);
 
-    private static final World SPREEWALD = World.of(Olap.catalog("Spreewald").cube("Punts", c -> c
+    private static final World SPREEWALD = spreewald();
+
+    /** A new world of the punt rides, for the tests that ask it otherwise. */
+    static World spreewald() {
+        return World.of(Olap.catalog("Spreewald").cube("Punts", c -> c
             .dimension("Boarding", harbours()).dimension("Landing", harbours())
             .dimension("Time", d -> d.hierarchy(h -> h.allMember("All Times").level("Year").level("Month")))
             .measureGroup("Rides", g -> g.dimension("Boarding").dimension("Landing").dimension("Time").factSet("rides"))
@@ -71,6 +75,7 @@ class TheCubeAsTablesTest {
                         .at("Time", "2026", "Aug").value("Passengers", 60).add();
                 store.fact("upkeep").at("Boarding", "Burg").at("Time", "2026", "Aug").value("Hours", 6).add();
             });
+    }
 
     private static Consumer<DimensionBuilder> harbours() {
         return d -> d.hierarchy(h -> h.allMember("All Harbours").rows(RelationalSource.Table.of(HARBOURS),
