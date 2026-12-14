@@ -42,6 +42,7 @@ import org.eclipse.daanse.dax.model.api.expression.NumericLiteral;
 import org.eclipse.daanse.dax.model.api.expression.Parameter;
 import org.eclipse.daanse.dax.model.api.expression.RowConstructor;
 import org.eclipse.daanse.dax.model.api.expression.Scalar;
+import org.eclipse.daanse.dax.model.api.expression.NotExpression;
 import org.eclipse.daanse.dax.model.api.expression.SignExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringLiteral;
@@ -102,13 +103,14 @@ public abstract class AbstractUnParser implements UnParser {
     private static final int PREC_VAR = 0;
     private static final int PREC_OR = 1;
     private static final int PREC_AND = 2;
-    private static final int PREC_COMPARISON = 3;
-    private static final int PREC_STRING = 4;
-    private static final int PREC_ADDITIVE = 5;
-    private static final int PREC_MULTIPLICATIVE = 6;
-    private static final int PREC_SIGN = 7;
-    private static final int PREC_POWER = 8;
-    private static final int PREC_PRIMARY = 9;
+    private static final int PREC_NOT = 3;
+    private static final int PREC_COMPARISON = 4;
+    private static final int PREC_STRING = 5;
+    private static final int PREC_ADDITIVE = 6;
+    private static final int PREC_MULTIPLICATIVE = 7;
+    private static final int PREC_SIGN = 8;
+    private static final int PREC_POWER = 9;
+    private static final int PREC_PRIMARY = 10;
 
     // Rendering contexts of expressions that stand alone at the end of a
     // clause, i.e. are not nested inside another expression or followed by
@@ -333,6 +335,10 @@ public abstract class AbstractUnParser implements UnParser {
         case VariableReference variable -> sb.append(variable.name());
         case TableReference table -> sb.append(table.name());
         case SignExpression sign -> appendSign(sb, sign);
+        case NotExpression not -> {
+            sb.append("NOT ");
+            appendOperand(sb, not.operand(), PREC_NOT, false);
+        }
         case ArithmeticExpression arithmetic when arithmetic.operator() == ArithmeticExpression.ArithmeticOperator.POWER
             -> appendPower(sb, arithmetic);
         case ArithmeticExpression arithmetic -> appendBinary(sb, arithmetic.left(),
@@ -402,6 +408,7 @@ public abstract class AbstractUnParser implements UnParser {
         return switch (expression) {
         case VarExpression e -> PREC_VAR;
         case SignExpression e -> PREC_SIGN;
+        case NotExpression e -> PREC_NOT;
         case LogicalExpression e -> e.operator() == LogicalExpression.LogicalOperator.AND ? PREC_AND : PREC_OR;
         case BooleanExpression e -> PREC_COMPARISON;
         case StringExpression e -> PREC_STRING;

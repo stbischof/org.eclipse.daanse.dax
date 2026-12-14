@@ -645,8 +645,6 @@ class BinderTest {
             "EVALUATE {ISBLANK(1, 2)}|ISBLANK takes one value", //
             "EVALUATE {ISBLANK()}|ISBLANK takes one value", //
             "EVALUATE {ISBLANK(@missing)}|the parameter @missing has no value", //
-            "EVALUATE {NOT()}|NOT takes one value", //
-            "EVALUATE {NOT(TRUE, FALSE)}|NOT takes one value", //
             "EVALUATE {NOT(\"x\")}|NOT cannot convert the value 'x' of type STRING to TRUE/FALSE", //
             "EVALUATE 'Store'|columns of several hierarchies of the table 'Store' without a measure is not supported yet", //
             "EVALUATE ROW(\"a\", 1, \"b\", [Sales Amount])|ROW mixing measures and other expressions is not supported yet" })

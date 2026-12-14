@@ -73,6 +73,7 @@ import org.eclipse.daanse.dax.model.api.expression.NumericLiteral;
 import org.eclipse.daanse.dax.model.api.expression.Parameter;
 import org.eclipse.daanse.dax.model.api.expression.RowConstructor;
 import org.eclipse.daanse.dax.model.api.expression.Scalar;
+import org.eclipse.daanse.dax.model.api.expression.NotExpression;
 import org.eclipse.daanse.dax.model.api.expression.SignExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringLiteral;
 import org.eclipse.daanse.dax.model.api.expression.TableConstructor;
@@ -1071,7 +1072,7 @@ public final class Binder {
     /** @return whether a filter argument is a condition, as {@code 'Product'[Category] = "Bikes"} */
     private static boolean isCondition(DaxExpression argument) {
         return argument instanceof BooleanExpression || argument instanceof LogicalExpression
-                || argument instanceof FunctionCall call
+                || argument instanceof NotExpression || argument instanceof FunctionCall call
                         && List.of("NOT", "AND", "OR").contains(call.functionName().toUpperCase(Locale.ROOT));
     }
 
@@ -1112,6 +1113,7 @@ public final class Binder {
             collectColumns(logical.left(), columns);
             collectColumns(logical.right(), columns);
         }
+        case NotExpression not -> collectColumns(not.operand(), columns);
         case FunctionCall call -> {
             for (DaxExpression argument : call.arguments()) {
                 collectColumns(argument, columns);
@@ -2029,6 +2031,7 @@ public final class Binder {
         return switch (expression) {
         case NumericLiteral number -> new Constant(number(number.value()));
         case SignExpression sign -> signed(sign, row);
+        case NotExpression not -> new Not(scalar(not.operand(), row));
         case StringLiteral string -> new Constant(string.value());
         case BooleanLiteral bool -> new Constant(bool.value());
         case DateTimeLiteral dateTime -> new Constant(dateTime.value());

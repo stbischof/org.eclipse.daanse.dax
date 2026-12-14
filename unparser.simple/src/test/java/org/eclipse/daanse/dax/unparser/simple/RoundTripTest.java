@@ -78,6 +78,13 @@ class RoundTripTest {
     }
 
     @Test
+    void notStandsBeforeAComparisonAndAParenthesizedAnd() throws Exception {
+        assertThat(unparser.unparseDaxStatement(parse(
+                "EVALUATE FILTER('Sales', NOT 'Sales'[A] = 1 && NOT ('Sales'[B] && 'Sales'[C]) && NOT(TRUE()))")))
+                .isEqualTo("EVALUATE FILTER('Sales', NOT 'Sales'[A] = 1 && NOT ('Sales'[B] && 'Sales'[C]) && NOT true)");
+    }
+
+    @Test
     void anOrInsideAnAndKeepsItsParenthesesAndAnAndInsideAnOrNeedsNone() throws Exception {
         assertThat(unparser.unparseDaxStatement(parse("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || (0 && 0))")))
                 .isEqualTo("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || 0 && 0)");

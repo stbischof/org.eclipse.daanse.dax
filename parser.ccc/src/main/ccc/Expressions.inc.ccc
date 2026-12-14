@@ -450,11 +450,29 @@ INJECT LogicalExpression :
 // BooleanExpression as the operand makes comparison/arithmetic bind tighter
 // than logical combination, e.g. [Amount] > 100 && [Country] = "US" is
 // ([Amount] > 100) && ([Country] = "US").
-AndExpression :
+INJECT NotExpression :
+   implements org.eclipse.daanse.dax.model.api.expression.NotExpression
+{
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression operand() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+// NOT, as Analysis Services answers NOT TRUE(): looser than a comparison,
+// tighter than &&, so NOT [A] IN {1} is NOT ([A] IN {1}) and NOT(x) is the
+// operator before a parenthesized value. Without NOT the tier collapses to
+// its BooleanExpression.
+NotExpression :
+   < NOT > NotExpression
+   |
    BooleanExpression
+;
+
+AndExpression :
+   NotExpression
    (
       < AND >
-      BooleanExpression
+      NotExpression
       #LogicalExpression(3)
    )*
 ;

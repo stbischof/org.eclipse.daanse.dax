@@ -121,6 +121,12 @@ TOKEN #ComparisonOperator :
    < IN : "IN" >
 ;
 
+// The NOT operator, reserved ahead of the generic IDENTIFIER token like IN,
+// so NOT(x) is the operator before a parenthesized value, not a function.
+TOKEN :
+   < NOT : "NOT" >
+;
+
 // Arithmetic operators for ArithmeticExpression. Named ArithmeticOperatorToken
 // (not ArithmeticOperator) to avoid colliding with the model.api enum of the
 // same simple name, org.eclipse.daanse.dax.model.api.expression
