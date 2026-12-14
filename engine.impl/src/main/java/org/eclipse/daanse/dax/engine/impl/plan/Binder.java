@@ -178,7 +178,7 @@ public final class Binder {
             case "GENERATE" -> generate(call.arguments());
             case "KEEPFILTERS" -> throw new DaxSemanticException("KEEPFILTERS can only be used as a filter table, "
                     + "e.g. of SUMMARIZECOLUMNS, or as the table FILTER, TOPN or ADDCOLUMNS iterates");
-            default -> throw notSupported("the table function " + call.functionName());
+            default -> throw unsupported("the table function", call.functionName(), "");
             };
         default -> throw notSupported("a table expression of kind " + kind(expression));
         };
@@ -2047,7 +2047,7 @@ public final class Binder {
         case FunctionCall call when call.functionName().equalsIgnoreCase("COUNTROWS") -> countRows(call, row);
         case FunctionCall call when call.arguments().isEmpty() -> switch (call.functionName().toUpperCase(Locale.ROOT)) {
             case "BLANK" -> new Constant(null);
-            default -> throw notSupported("the function " + call.functionName() + where(row));
+            default -> throw unsupported("the function", call.functionName(), where(row));
             };
         case BooleanExpression comparison when comparison.operator() == BooleanOperator.IN -> in(comparison, row);
         case BooleanExpression comparison -> new Comparison(comparison.operator(), scalar(comparison.left(), row),
@@ -2080,6 +2080,7 @@ public final class Binder {
                     ? new MeasureValue(measure.get())
                     : columnValue("[" + scalar.name() + "]", row);
         }
+        case FunctionCall call -> throw unsupported("the function", call.functionName(), where(row));
         default -> throw notSupported("an expression of kind " + kind(expression) + where(row));
         };
     }
@@ -2248,6 +2249,17 @@ public final class Binder {
     }
 
     // --- errors
+
+    /**
+     * @return the error of a function the binder does not bind: a function of DAX is not supported yet, any other
+     *         name is unknown, in the words Analysis Services uses
+     */
+    private static DaxSemanticException unsupported(String what, String name, String where) {
+        if (DaxFunctions.isFunction(name)) {
+            return notSupported(what + " " + name + where);
+        }
+        return new DaxSemanticException("Failed to resolve name '" + name + "'. It is not a valid table or a function name.");
+    }
 
     private static DaxSemanticException notSupported(String what) {
         return new DaxSemanticException(what + " is not supported yet");
