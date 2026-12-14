@@ -1,0 +1,3 @@
+EVALUATE 'Sales'
+ORDER BY 'Sales'[Year], 'Sales'[Region]
+START AT 2024, "West"

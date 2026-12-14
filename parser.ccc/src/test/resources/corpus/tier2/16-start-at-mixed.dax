@@ -1,0 +1,3 @@
+EVALUATE 'Sales'
+ORDER BY 'Sales'[Date], 'Sales'[Year], 'Sales'[Region]
+START AT dt"2024-01-15", @StartYear

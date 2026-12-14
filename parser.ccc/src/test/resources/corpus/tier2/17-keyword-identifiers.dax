@@ -1,0 +1,2 @@
+EVALUATE UNION(First, Last, Blanks)
+EVALUATE SELECTCOLUMNS('T', "a", 'T'[FIRST], "b", 'T'[LAST], "c", 'T'[BLANKS])

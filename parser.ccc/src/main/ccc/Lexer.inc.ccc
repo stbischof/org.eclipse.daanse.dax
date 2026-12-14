@@ -16,15 +16,62 @@
 SKIP : < WHITESPACE : (" " | "\t" | "\n" | "\r")+ > ;
 
 // DAX comments are skipped like whitespace: line comments starting with //
-// or -- (up to the end of the line) and /* ... */ block comments, which do
-// not nest. By the longest-match rule "//" and "--" win over the single
-// SLASH and MINUS operators, as in DAX itself. Inside a string, entity or
-// column name the characters are part of that token, not a comment.
+// or -- (up to the end of the line) and /* ... */ block comments. By the
+// longest-match rule "//" and "--" win over the single SLASH and MINUS
+// operators, as in DAX itself. Inside a string, entity or column name the
+// characters are part of that token, not a comment.
 SKIP :
    < LINE_COMMENT : ("//" | "--") (~["\n", "\r"])* >
    |
    < BLOCK_COMMENT : "/*" (~["*"])* "*" ("*" | ~["*", "/"] (~["*"])* "*")* "/" >
 ;
+
+// Block comments nest, as in Analysis Services: "/* a /* b */ c */" is one
+// comment. No regular expression counts, so a matcher hook reads a block
+// comment from its "/*" to the "*/" that closes it; an open one is invalid.
+INJECT DaxLexer :
+{
+    static {
+        MATCHER_HOOK = DaxLexer::nestedBlockComment;
+    }
+
+    private static MatchInfo nestedBlockComment(LexicalState lexicalState, CharSequence input, int position,
+            EnumSet<TokenType> activeTokenTypes, NfaFunction[] nfaFunctions, BitSet currentStates,
+            BitSet nextStates, MatchInfo matchInfo) {
+        if (activeTokenTypes != null && !activeTokenTypes.contains(TokenType.BLOCK_COMMENT)) {
+            return null;
+        }
+        int length = input.length();
+        if (position + 1 >= length || input.charAt(position) != '/' || input.charAt(position + 1) != '*') {
+            return null;
+        }
+        int depth = 1;
+        int i = position + 2;
+        while (i + 1 < length) {
+            char c = input.charAt(i);
+            char d = input.charAt(i + 1);
+            if (c == '/' && d == '*') {
+                depth++;
+                i += 2;
+            } else if (c == '*' && d == '/') {
+                i += 2;
+                if (--depth == 0) {
+                    MatchInfo comment = matchInfo == null ? new MatchInfo() : matchInfo;
+                    comment.matchedType = TokenType.BLOCK_COMMENT;
+                    comment.matchLength = i - position;
+                    return comment;
+                }
+            } else {
+                i++;
+            }
+        }
+        // open: its "/" is no token, as the shorter flat comment inside must not end it
+        MatchInfo open = matchInfo == null ? new MatchInfo() : matchInfo;
+        open.matchedType = TokenType.INVALID;
+        open.matchLength = 0;
+        return open;
+    }
+}
 
 TOKEN :
    < EVALUATE : "EVALUATE" >
@@ -121,6 +168,12 @@ TOKEN #ComparisonOperator :
    < IN : "IN" >
 ;
 
+// The NOT operator, reserved ahead of the generic IDENTIFIER token like IN,
+// so NOT(x) is the operator before a parenthesized value, not a function.
+TOKEN :
+   < NOT : "NOT" >
+;
+
 // Arithmetic operators for ArithmeticExpression. Named ArithmeticOperatorToken
 // (not ArithmeticOperator) to avoid colliding with the model.api enum of the
 // same simple name, org.eclipse.daanse.dax.model.api.expression
@@ -184,13 +237,15 @@ TOKEN :
    < ENTITY_NAME : "'" ( <DOUBLED_SINGLE_QUOTE> | ~["'"] )* "'" > #Entity
 ;
 
-// A DAX numeric literal, e.g. 42 or 3.14. No leading sign and no exponent
-// notation yet; those belong to unary/binary expression grammar once it
-// exists.
+// A DAX numeric literal, e.g. 42, 3.14, .5 or 1.5e-3: digits with an
+// optional fraction, or a fraction alone, and an optional exponent. No
+// leading sign: -1 is a SignExpression (Expressions.inc.ccc).
 TOKEN :
    < #DIGIT : ["0"-"9"] >
    |
-   < NUMERIC_LITERAL : (<DIGIT>)+ ("." (<DIGIT>)+)? > #NumericLiteral
+   < #EXPONENT : ["e","E"] (["+","-"])? (<DIGIT>)+ >
+   |
+   < NUMERIC_LITERAL : ( (<DIGIT>)+ ("." (<DIGIT>)+)? | "." (<DIGIT>)+ ) (<EXPONENT>)? > #NumericLiteral
 ;
 
 // A DAX query parameter reference, e.g. @MinAmount. Self-contained like
@@ -214,12 +269,21 @@ TOKEN :
    < IDENTIFIER : ["a"-"z","A"-"Z","_"] (["a"-"z","A"-"Z","0"-"9","_"])* > #FunctionName
 ;
 
-// A DAX scalar (column) reference in square brackets, e.g. [Status]. No
-// embedded-bracket escaping: column names never contain "]" in this
-// grammar. Always paired with a preceding entity (table) reference to form
-// an Identifier - see EntityReference below.
+// A function name with dots, e.g. INFO.PARTITIONS or T.INV.2T: a part after
+// a dot may start with a digit. Longer than the IDENTIFIER it starts with, so
+// the lexer takes it whole; only a function call takes it.
 TOKEN :
-   < COLUMN_REFERENCE : "[" (~["]"])* "]" > #Scalar
+   < DOTTED_NAME : ["a"-"z","A"-"Z","_"] (["a"-"z","A"-"Z","0"-"9","_"])* ("." (["a"-"z","A"-"Z","0"-"9","_"])+)+ > #FunctionName
+;
+
+// A DAX scalar (column) reference in square brackets, e.g. [Status]; a
+// closing bracket in the name is doubled, e.g. [Col]] name] for "Col] name",
+// as a quote in a table name is. Always paired with a preceding entity
+// (table) reference to form an Identifier - see EntityReference below.
+TOKEN :
+   < #DOUBLED_CLOSING_BRACKET : "]]" >
+   |
+   < COLUMN_REFERENCE : "[" ( <DOUBLED_CLOSING_BRACKET> | ~["]"] )* "]" > #Scalar
 ;
 
 INJECT PARSER_CLASS :
@@ -297,11 +361,12 @@ INJECT PARSER_CLASS :
 
    /**
     * Strips the surrounding square brackets from a DAX
-    * {@link #COLUMN_REFERENCE} token image, e.g. {@code [Status]} to
-    * {@code Status}.
+    * {@link #COLUMN_REFERENCE} token image and un-doubles an embedded closing
+    * bracket, e.g. {@code [Status]} to {@code Status}, {@code [Col]] name]}
+    * to {@code Col] name}.
     */
    public static String stripBrackets(String image) {
-      return image.substring(1, image.length() - 1);
+      return image.substring(1, image.length() - 1).replace("]]", "]");
    }
 
    /**

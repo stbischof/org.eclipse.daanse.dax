@@ -42,6 +42,8 @@ import org.eclipse.daanse.dax.model.api.expression.NumericLiteral;
 import org.eclipse.daanse.dax.model.api.expression.Parameter;
 import org.eclipse.daanse.dax.model.api.expression.RowConstructor;
 import org.eclipse.daanse.dax.model.api.expression.Scalar;
+import org.eclipse.daanse.dax.model.api.expression.NotExpression;
+import org.eclipse.daanse.dax.model.api.expression.SignExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringExpression;
 import org.eclipse.daanse.dax.model.api.expression.StringLiteral;
 import org.eclipse.daanse.dax.model.api.expression.TableConstructor;
@@ -99,13 +101,16 @@ public abstract class AbstractUnParser implements UnParser {
     // && and || share one level there, and comparisons are non-associative.
     // A VAR block is a whole Expression and binds weakest of all.
     private static final int PREC_VAR = 0;
-    private static final int PREC_LOGICAL = 1;
-    private static final int PREC_COMPARISON = 2;
-    private static final int PREC_STRING = 3;
-    private static final int PREC_ADDITIVE = 4;
-    private static final int PREC_MULTIPLICATIVE = 5;
-    private static final int PREC_POWER = 6;
-    private static final int PREC_PRIMARY = 7;
+    private static final int PREC_OR = 1;
+    private static final int PREC_AND = 2;
+    private static final int PREC_NOT = 3;
+    private static final int PREC_COMPARISON = 4;
+    private static final int PREC_STRING = 5;
+    private static final int PREC_ADDITIVE = 6;
+    private static final int PREC_MULTIPLICATIVE = 7;
+    private static final int PREC_SIGN = 8;
+    private static final int PREC_POWER = 9;
+    private static final int PREC_PRIMARY = 10;
 
     // Rendering contexts of expressions that stand alone at the end of a
     // clause, i.e. are not nested inside another expression or followed by
@@ -290,17 +295,16 @@ public abstract class AbstractUnParser implements UnParser {
     }
 
     /**
-     * Renders the {@code START AT} clause. The parser requires a parenthesized
-     * list for more than one value; a single value is written bare unless it
-     * starts with a parenthesis itself, which the parser would mistake for
-     * the list form.
+     * Renders the {@code START AT} clause as DAX writes it, its values a bare
+     * comma-separated list; in parentheses only where the first value starts
+     * with a parenthesis itself, which the parser would take for the list form.
      */
     protected void appendStartAt(StringBuilder sb, List<DaxExpression> values) {
         beforeStartAtClause(sb, values);
         sb.append("START AT ");
         StringBuilder rendered = new StringBuilder();
         appendExpressionList(rendered, values, "start at value");
-        if (values.size() == 1 && rendered.charAt(0) != '(') {
+        if (rendered.charAt(0) != '(') {
             sb.append(rendered);
         } else {
             sb.append('(').append(rendered).append(')');
@@ -330,6 +334,13 @@ public abstract class AbstractUnParser implements UnParser {
         case VarExpression var -> appendVarExpression(sb, var, context);
         case VariableReference variable -> sb.append(variable.name());
         case TableReference table -> sb.append(table.name());
+        case SignExpression sign -> appendSign(sb, sign);
+        case NotExpression not -> {
+            sb.append("NOT ");
+            appendOperand(sb, not.operand(), PREC_NOT, false);
+        }
+        case ArithmeticExpression arithmetic when arithmetic.operator() == ArithmeticExpression.ArithmeticOperator.POWER
+            -> appendPower(sb, arithmetic);
         case ArithmeticExpression arithmetic -> appendBinary(sb, arithmetic.left(),
                 arithmeticOperator(arithmetic.operator()), arithmetic.right(), precedence(arithmetic), false);
         case StringExpression string -> appendBinary(sb, string.left(), "&", string.right(), PREC_STRING, false);
@@ -337,7 +348,7 @@ public abstract class AbstractUnParser implements UnParser {
                 PREC_COMPARISON, true);
         case LogicalExpression logical -> appendBinary(sb, logical.left(),
                 logical.operator() == LogicalExpression.LogicalOperator.AND ? "&&" : "||", logical.right(),
-                PREC_LOGICAL, false);
+                precedence(logical), false);
         }
     }
 
@@ -368,10 +379,37 @@ public abstract class AbstractUnParser implements UnParser {
         }
     }
 
+    /**
+     * Renders a power: {@code ^} groups to the right, so a power as the base
+     * stands in parentheses and a power as the exponent needs none.
+     */
+    protected void appendPower(StringBuilder sb, ArithmeticExpression power) {
+        appendOperand(sb, power.left(), PREC_POWER, true);
+        sb.append(" ^ ");
+        appendOperand(sb, power.right(), PREC_POWER, false);
+    }
+
+    /**
+     * Renders a sign before its operand, the operand parenthesized where it
+     * binds weaker than the sign; two signs in a row stand apart, since
+     * {@code --} starts a comment.
+     */
+    protected void appendSign(StringBuilder sb, SignExpression sign) {
+        sb.append(sign.operator() == SignExpression.SignOperator.MINUS ? '-' : '+');
+        StringBuilder operand = new StringBuilder();
+        appendOperand(operand, sign.operand(), PREC_SIGN, false);
+        if (operand.length() > 0 && (operand.charAt(0) == '-' || operand.charAt(0) == '+')) {
+            sb.append(' ');
+        }
+        sb.append(operand);
+    }
+
     protected static int precedence(DaxExpression expression) {
         return switch (expression) {
         case VarExpression e -> PREC_VAR;
-        case LogicalExpression e -> PREC_LOGICAL;
+        case SignExpression e -> PREC_SIGN;
+        case NotExpression e -> PREC_NOT;
+        case LogicalExpression e -> e.operator() == LogicalExpression.LogicalOperator.AND ? PREC_AND : PREC_OR;
         case BooleanExpression e -> PREC_COMPARISON;
         case StringExpression e -> PREC_STRING;
         case ArithmeticExpression e -> switch (e.operator()) {

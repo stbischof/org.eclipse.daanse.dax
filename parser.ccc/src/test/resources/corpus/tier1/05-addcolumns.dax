@@ -1,0 +1,1 @@
+EVALUATE ADDCOLUMNS(VALUES('Product'[Line]), "Qty", CALCULATE(SUM('Sales'[Qty])))

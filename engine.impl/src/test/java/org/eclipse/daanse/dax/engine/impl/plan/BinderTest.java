@@ -645,13 +645,21 @@ class BinderTest {
             "EVALUATE {ISBLANK(1, 2)}|ISBLANK takes one value", //
             "EVALUATE {ISBLANK()}|ISBLANK takes one value", //
             "EVALUATE {ISBLANK(@missing)}|the parameter @missing has no value", //
-            "EVALUATE {NOT()}|NOT takes one value", //
-            "EVALUATE {NOT(TRUE, FALSE)}|NOT takes one value", //
             "EVALUATE {NOT(\"x\")}|NOT cannot convert the value 'x' of type STRING to TRUE/FALSE", //
             "EVALUATE 'Store'|columns of several hierarchies of the table 'Store' without a measure is not supported yet", //
             "EVALUATE ROW(\"a\", 1, \"b\", [Sales Amount])|ROW mixing measures and other expressions is not supported yet" })
     void reportsWhatDoesNotFit(String dax, String message) {
         assertThatThrownBy(() -> bind(dax)).isInstanceOf(DaxSemanticException.class).hasMessage(message);
+    }
+
+    @Test
+    void aSignedNumberIsAConstant() throws Exception {
+        ConstantTable whole = (ConstantTable) single("EVALUATE {-1, +2, - -3}");
+        ConstantTable decimal = (ConstantTable) single("EVALUATE {-2.5}");
+
+        assertThat(whole.rows()).as("the signed whole numbers").containsExactly(List.of(-1L), List.of(2L),
+                List.of(3L));
+        assertThat(decimal.rows()).as("a signed decimal").containsExactly(List.of(-2.5));
     }
 
     @Test

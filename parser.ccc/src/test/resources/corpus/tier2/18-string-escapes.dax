@@ -1,0 +1,1 @@
+EVALUATE SELECTCOLUMNS('My ''quoted'' Table', "s", "Say ""Hello""", "c", 'My ''quoted'' Table'[Col]] name])

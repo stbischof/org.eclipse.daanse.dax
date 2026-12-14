@@ -1,0 +1,1 @@
+EVALUATE OFFSET(-1, ALL('Date'[Month]), ORDERBY('Date'[MonthKey]))

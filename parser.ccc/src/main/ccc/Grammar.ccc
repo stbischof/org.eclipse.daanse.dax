@@ -22,6 +22,8 @@ PARSER_CLASS=DaxParser;
 LEXER_CLASS=DaxLexer;
 DEFAULT_LEXICAL_STATE=DAX;
 TAB_SIZE=4;
+// DAX reads its keywords in any case: evaluate, Evaluate and EVALUATE are one keyword.
+IGNORE_CASE=true;
 
 INCLUDE "Lexer.inc.ccc"
 INCLUDE "Expressions.inc.ccc"

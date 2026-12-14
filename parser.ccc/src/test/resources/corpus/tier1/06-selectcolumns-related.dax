@@ -1,0 +1,1 @@
+EVALUATE SELECTCOLUMNS('Sales', "Product", RELATED('Product'[Name]), "Amount", 'Sales'[Amount])
