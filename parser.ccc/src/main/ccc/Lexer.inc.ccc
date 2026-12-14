@@ -16,15 +16,62 @@
 SKIP : < WHITESPACE : (" " | "\t" | "\n" | "\r")+ > ;
 
 // DAX comments are skipped like whitespace: line comments starting with //
-// or -- (up to the end of the line) and /* ... */ block comments, which do
-// not nest. By the longest-match rule "//" and "--" win over the single
-// SLASH and MINUS operators, as in DAX itself. Inside a string, entity or
-// column name the characters are part of that token, not a comment.
+// or -- (up to the end of the line) and /* ... */ block comments. By the
+// longest-match rule "//" and "--" win over the single SLASH and MINUS
+// operators, as in DAX itself. Inside a string, entity or column name the
+// characters are part of that token, not a comment.
 SKIP :
    < LINE_COMMENT : ("//" | "--") (~["\n", "\r"])* >
    |
    < BLOCK_COMMENT : "/*" (~["*"])* "*" ("*" | ~["*", "/"] (~["*"])* "*")* "/" >
 ;
+
+// Block comments nest, as in Analysis Services: "/* a /* b */ c */" is one
+// comment. No regular expression counts, so a matcher hook reads a block
+// comment from its "/*" to the "*/" that closes it; an open one is invalid.
+INJECT DaxLexer :
+{
+    static {
+        MATCHER_HOOK = DaxLexer::nestedBlockComment;
+    }
+
+    private static MatchInfo nestedBlockComment(LexicalState lexicalState, CharSequence input, int position,
+            EnumSet<TokenType> activeTokenTypes, NfaFunction[] nfaFunctions, BitSet currentStates,
+            BitSet nextStates, MatchInfo matchInfo) {
+        if (activeTokenTypes != null && !activeTokenTypes.contains(TokenType.BLOCK_COMMENT)) {
+            return null;
+        }
+        int length = input.length();
+        if (position + 1 >= length || input.charAt(position) != '/' || input.charAt(position + 1) != '*') {
+            return null;
+        }
+        int depth = 1;
+        int i = position + 2;
+        while (i + 1 < length) {
+            char c = input.charAt(i);
+            char d = input.charAt(i + 1);
+            if (c == '/' && d == '*') {
+                depth++;
+                i += 2;
+            } else if (c == '*' && d == '/') {
+                i += 2;
+                if (--depth == 0) {
+                    MatchInfo comment = matchInfo == null ? new MatchInfo() : matchInfo;
+                    comment.matchedType = TokenType.BLOCK_COMMENT;
+                    comment.matchLength = i - position;
+                    return comment;
+                }
+            } else {
+                i++;
+            }
+        }
+        // open: its "/" is no token, as the shorter flat comment inside must not end it
+        MatchInfo open = matchInfo == null ? new MatchInfo() : matchInfo;
+        open.matchedType = TokenType.INVALID;
+        open.matchLength = 0;
+        return open;
+    }
+}
 
 TOKEN :
    < EVALUATE : "EVALUATE" >

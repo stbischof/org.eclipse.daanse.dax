@@ -1,0 +1,3 @@
+// leading single-line comment
+/* outer /* nested inner */ still part of the outer comment */
+EVALUATE 'Sales' -- trailing dash-dash comment
