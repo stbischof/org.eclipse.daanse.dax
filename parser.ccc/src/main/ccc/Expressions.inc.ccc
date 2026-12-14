@@ -443,20 +443,28 @@ INJECT LogicalExpression :
    }
 }
 
-// No #void: SMART_NODE_CREATION collapses this to its single
-// BooleanExpression child when there is no && or ||. #LogicalExpression(3)
-// folds left-associatively on repetition, same as ArithmeticExpression, so
-// a && b && c builds (a && b) && c. && and || share one precedence level
-// for now (no "AND binds tighter than OR" yet), consistent with how the
-// arithmetic operators are currently flattened to one level too.
+// The two logical levels: && binds tighter than ||, as Analysis Services
+// answers TRUE() || FALSE() && FALSE() with TRUE. Both produce the one
+// LogicalExpression node type via #LogicalExpression(3) and fold
+// left-associatively, a && b && c is (a && b) && c; each collapses to its
+// single child when its operator does not appear (SMART_NODE_CREATION).
 // BooleanExpression as the operand makes comparison/arithmetic bind tighter
 // than logical combination, e.g. [Amount] > 100 && [Country] = "US" is
 // ([Amount] > 100) && ([Country] = "US").
-LogicalExpression :
+AndExpression :
    BooleanExpression
    (
-      ( < AND > | < OR > )
+      < AND >
       BooleanExpression
+      #LogicalExpression(3)
+   )*
+;
+
+LogicalExpression :
+   AndExpression
+   (
+      < OR >
+      AndExpression
       #LogicalExpression(3)
    )*
 ;

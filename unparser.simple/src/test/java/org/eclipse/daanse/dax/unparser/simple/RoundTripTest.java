@@ -72,6 +72,12 @@ class RoundTripTest {
     }
 
     @Test
+    void anOrInsideAnAndKeepsItsParenthesesAndAnAndInsideAnOrNeedsNone() throws Exception {
+        assertThat(unparser.unparseDaxStatement(parse("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || (0 && 0))")))
+                .isEqualTo("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || 0 && 0)");
+    }
+
+    @Test
     void testDefineBlock() throws Exception {
         String dax = "DEFINE MEASURE 'Sales'[Total] = SUM('Sales'[Amount]), VAR __min = 1000 "
                 + "EVALUATE 'Sales' ORDER BY 'Sales'[Amount] DESC, 'Sales'[Status] START AT (5, \"a\")";
@@ -91,6 +97,7 @@ class RoundTripTest {
             "EVALUATE FILTER('Sales', 'Sales'[Date] >= dt\"2024-01-31\" && 'Sales'[Date] < dt\"2024-02-01T10:30:00\")", //
             "EVALUATE FILTER('Sales', ('Sales'[A] = 1 || 'Sales'[B] = 2) && true)", //
             "EVALUATE FILTER('Sales', 'Sales'[A] || ('Sales'[B] && 'Sales'[C]))", //
+            "EVALUATE FILTER('Sales', ('Sales'[A] || 'Sales'[B]) && 'Sales'[C])", //
             "EVALUATE FILTER('Sales', ('Sales'[A] = 1) = false)", //
             "EVALUATE FILTER('Sales', 'Sales'[Status] IN {\"A\", \"B\"})", //
             "EVALUATE {(1, \"a\", true), (2, \"b\", false)}", //

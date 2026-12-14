@@ -100,14 +100,15 @@ public abstract class AbstractUnParser implements UnParser {
     // && and || share one level there, and comparisons are non-associative.
     // A VAR block is a whole Expression and binds weakest of all.
     private static final int PREC_VAR = 0;
-    private static final int PREC_LOGICAL = 1;
-    private static final int PREC_COMPARISON = 2;
-    private static final int PREC_STRING = 3;
-    private static final int PREC_ADDITIVE = 4;
-    private static final int PREC_MULTIPLICATIVE = 5;
-    private static final int PREC_SIGN = 6;
-    private static final int PREC_POWER = 7;
-    private static final int PREC_PRIMARY = 8;
+    private static final int PREC_OR = 1;
+    private static final int PREC_AND = 2;
+    private static final int PREC_COMPARISON = 3;
+    private static final int PREC_STRING = 4;
+    private static final int PREC_ADDITIVE = 5;
+    private static final int PREC_MULTIPLICATIVE = 6;
+    private static final int PREC_SIGN = 7;
+    private static final int PREC_POWER = 8;
+    private static final int PREC_PRIMARY = 9;
 
     // Rendering contexts of expressions that stand alone at the end of a
     // clause, i.e. are not nested inside another expression or followed by
@@ -339,7 +340,7 @@ public abstract class AbstractUnParser implements UnParser {
                 PREC_COMPARISON, true);
         case LogicalExpression logical -> appendBinary(sb, logical.left(),
                 logical.operator() == LogicalExpression.LogicalOperator.AND ? "&&" : "||", logical.right(),
-                PREC_LOGICAL, false);
+                precedence(logical), false);
         }
     }
 
@@ -389,7 +390,7 @@ public abstract class AbstractUnParser implements UnParser {
         return switch (expression) {
         case VarExpression e -> PREC_VAR;
         case SignExpression e -> PREC_SIGN;
-        case LogicalExpression e -> PREC_LOGICAL;
+        case LogicalExpression e -> e.operator() == LogicalExpression.LogicalOperator.AND ? PREC_AND : PREC_OR;
         case BooleanExpression e -> PREC_COMPARISON;
         case StringExpression e -> PREC_STRING;
         case ArithmeticExpression e -> switch (e.operator()) {
