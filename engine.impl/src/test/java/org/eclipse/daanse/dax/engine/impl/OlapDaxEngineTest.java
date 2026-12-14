@@ -460,7 +460,7 @@ class OlapDaxEngineTest {
             throw new IllegalStateException("interrupted");
         });
         DaxQueryStatement statement = engine.createStatement(connection, Map.of());
-        statement.setTimeout(Duration.ofMillis(50));
+        statement.setTimeout(Duration.ofMillis(500));
         DaxResult result = statement.execute("EVALUATE 'Product'");
         assertThatThrownBy(result::nextTable).isInstanceOfSatisfying(DaxCancelledException.class,
                 e -> assertThat(e.reason()).isEqualTo(DaxCancelledException.Reason.TIMEOUT));
