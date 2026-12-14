@@ -72,6 +72,12 @@ class RoundTripTest {
     }
 
     @Test
+    void aPowerAsTheBaseKeepsItsParenthesesAndAsTheExponentNeedsNone() throws Exception {
+        assertThat(unparser.unparseDaxStatement(parse("EVALUATE ROW(\"x\", (2 ^ 3) ^ 2, \"y\", 2 ^ (3 ^ 2))")))
+                .isEqualTo("EVALUATE ROW(\"x\", (2 ^ 3) ^ 2, \"y\", 2 ^ 3 ^ 2)");
+    }
+
+    @Test
     void anOrInsideAnAndKeepsItsParenthesesAndAnAndInsideAnOrNeedsNone() throws Exception {
         assertThat(unparser.unparseDaxStatement(parse("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || (0 && 0))")))
                 .isEqualTo("EVALUATE ROW(\"x\", (1 || 0) && 0, \"y\", 1 || 0 && 0)");

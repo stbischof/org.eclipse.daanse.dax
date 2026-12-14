@@ -293,25 +293,24 @@ SignExpression :
    PowerExpression
 ;
 
-// The exponent of ^ may carry a sign of its own, e.g. 2 ^ -1.
+// The exponent of ^ may carry a sign of its own, e.g. 2 ^ -1, and is itself
+// a power: ^ groups to the right.
 PowerOperand#void :
    ( < PLUS > | < MINUS > ) PowerOperand #SignExpression(2)
    |
-   PrimaryExpression
+   PowerExpression
 ;
 
-// Tightest: exponentiation. Folds left-associatively like the other tiers,
-// so 3 ^ 2 ^ 2 currently builds (3 ^ 2) ^ 2; most languages (and DAX) treat
-// ^ as right-associative (3 ^ (2 ^ 2)) - no test exercises a ^ chain yet,
-// so this is a known, not-yet-addressed gap, consistent in spirit with the
-// left-associative-only folding used everywhere else in this grammar so far.
+// Tightest: exponentiation. It groups to the right, as Analysis Services
+// answers 2 ^ 3 ^ 2 with 512: the exponent is the power on its right
+// (PowerOperand above).
 PowerExpression :
    PrimaryExpression
-   (
+   [
       < CARET >
       PowerOperand
       #ArithmeticExpression(3)
-   )*
+   ]
 ;
 
 // Middle: multiplication/division bind tighter than +/- but looser than ^

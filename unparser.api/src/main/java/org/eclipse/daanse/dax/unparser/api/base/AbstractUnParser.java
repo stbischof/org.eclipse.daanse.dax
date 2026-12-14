@@ -333,6 +333,8 @@ public abstract class AbstractUnParser implements UnParser {
         case VariableReference variable -> sb.append(variable.name());
         case TableReference table -> sb.append(table.name());
         case SignExpression sign -> appendSign(sb, sign);
+        case ArithmeticExpression arithmetic when arithmetic.operator() == ArithmeticExpression.ArithmeticOperator.POWER
+            -> appendPower(sb, arithmetic);
         case ArithmeticExpression arithmetic -> appendBinary(sb, arithmetic.left(),
                 arithmeticOperator(arithmetic.operator()), arithmetic.right(), precedence(arithmetic), false);
         case StringExpression string -> appendBinary(sb, string.left(), "&", string.right(), PREC_STRING, false);
@@ -369,6 +371,16 @@ public abstract class AbstractUnParser implements UnParser {
         if (parens) {
             sb.append(')');
         }
+    }
+
+    /**
+     * Renders a power: {@code ^} groups to the right, so a power as the base
+     * stands in parentheses and a power as the exponent needs none.
+     */
+    protected void appendPower(StringBuilder sb, ArithmeticExpression power) {
+        appendOperand(sb, power.left(), PREC_POWER, true);
+        sb.append(" ^ ");
+        appendOperand(sb, power.right(), PREC_POWER, false);
     }
 
     /**
