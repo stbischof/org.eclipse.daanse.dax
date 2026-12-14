@@ -15,18 +15,11 @@ package org.eclipse.daanse.dax.engine.impl.world;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-import org.eclipse.daanse.dax.engine.api.DaxColumn;
-import org.eclipse.daanse.dax.engine.api.DaxQueryStatement;
-import org.eclipse.daanse.dax.engine.api.DaxResult;
 import org.eclipse.daanse.dax.engine.api.DaxSemanticException;
-import org.eclipse.daanse.dax.engine.api.DaxTable;
-import org.eclipse.daanse.dax.engine.impl.OlapDaxEngine;
-import org.eclipse.daanse.dax.engine.impl.Parsers;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.builder.DimensionBuilder;
@@ -39,7 +32,6 @@ import org.eclipse.daanse.olap.metadata.relational.TableDef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberSpec;
 import org.eclipse.daanse.olap.testkit.world.World;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -92,46 +84,24 @@ class TheCubeAsTablesTest {
         return new PhysicalColumnDef(name, HARBOURS, type, null, null, true);
     }
 
-    private final OlapDaxEngine engine = new OlapDaxEngine(Parsers.DAX);
-
-    @AfterEach
-    void closeEngine() {
-        engine.close();
-    }
+    private final Dax dax = new Dax();
 
     @AfterAll
     static void close() {
         SPREEWALD.close();
     }
 
-    /** The column names and the rows of the first table the statement gives. */
-    private Answer ask(Connection connection, String dax) throws Exception {
-        try (DaxQueryStatement statement = engine.createStatement(connection, Map.of());
-                DaxResult result = statement.execute(dax)) {
-            DaxTable table = result.nextTable();
-            List<String> columns = table.columns().stream().map(DaxColumn::name).toList();
-            List<List<Object>> rows = new ArrayList<>();
-            while (table.next()) {
-                List<Object> row = new ArrayList<>();
-                for (int c = 0; c < columns.size(); c++) {
-                    row.add(table.getObject(c));
-                }
-                rows.add(row);
-            }
-            return new Answer(columns, rows);
-        }
+    private Dax.Answer ask(Connection connection, String dax) throws Exception {
+        return this.dax.ask(connection, dax);
     }
 
-    private Answer ask(String dax) throws Exception {
+    private Dax.Answer ask(String dax) throws Exception {
         return ask(SPREEWALD.connection(), dax);
-    }
-
-    private record Answer(List<String> columns, List<List<Object>> rows) {
     }
 
     @Test
     void aWholeTableGivesTheKeysAndTheNamesOfItsAttributes() throws Exception {
-        Answer answer = ask("EVALUATE 'Boarding' ORDER BY 'Boarding'[Harbour.Key0]");
+        Dax.Answer answer = ask("EVALUATE 'Boarding' ORDER BY 'Boarding'[Harbour.Key0]");
 
         assertThat(answer.columns()).containsExactly("Boarding[Village]", "Boarding[Harbour.Key0]",
                 "Boarding[Harbour]");
@@ -141,7 +111,7 @@ class TheCubeAsTablesTest {
 
     @Test
     void theKeyTheValueAndAPropertyOfAMemberAreColumnsOfItsTable() throws Exception {
-        Answer answer = ask("""
+        Dax.Answer answer = ask("""
                 EVALUATE SUMMARIZECOLUMNS('Boarding'[Harbour.Key0], 'Boarding'[Harbour.Value],
                     'Boarding'[Harbour.Waterway], "Passengers", [Passengers])
                 ORDER BY 'Boarding'[Harbour.Key0]
@@ -153,7 +123,7 @@ class TheCubeAsTablesTest {
 
     @Test
     void aRowIsFoundByItsKey() throws Exception {
-        Answer answer = ask("""
+        Dax.Answer answer = ask("""
                 EVALUATE FILTER(SUMMARIZECOLUMNS('Landing'[Harbour.Key0], 'Landing'[Harbour], "Passengers",
                     [Passengers]), 'Landing'[Harbour.Key0] = 11)
                 """);
