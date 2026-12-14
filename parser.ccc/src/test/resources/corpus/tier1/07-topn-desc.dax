@@ -1,0 +1,1 @@
+EVALUATE TOPN(10, 'Sales', 'Sales'[Amount], DESC)

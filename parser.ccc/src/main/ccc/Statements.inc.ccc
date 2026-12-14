@@ -1,0 +1,259 @@
+/*
+* Copyright (c) 2025 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+*
+* Contributors:
+*   Stefan Bischof (bipolis.org) - initial
+*/
+
+// DAX Statement Grammar
+//
+// Follows the DAX query grammar:
+//   [DEFINE (MEASURE 'table'[name] = expr | VAR name = expr
+//            | TABLE name = expr | COLUMN 'table'[name] = expr)+]
+//   (EVALUATE table-expr [ORDER BY item [, ...] [START AT value [, ...]]])+
+// At most one DEFINE block, before the first EVALUATE; several EVALUATE
+// statements per query are allowed (Power BI matrix visuals rely on this).
+
+INJECT DaxStatement :
+   import java.util.List;
+   implements org.eclipse.daanse.dax.model.api.DaxStatement
+{
+   public List<org.eclipse.daanse.dax.model.api.DefineClause> defineClauses() {
+      return childrenOfType(org.eclipse.daanse.dax.model.api.DefineClause.class);
+   }
+
+   public List<org.eclipse.daanse.dax.model.api.EvaluateStatement> evaluateStatements() {
+      return childrenOfType(org.eclipse.daanse.dax.model.api.EvaluateStatement.class);
+   }
+}
+
+// #DaxStatement forces a definite node: with SMART_NODE_CREATION a bare
+// single-EVALUATE query would otherwise collapse to its only child.
+DaxStatement#DaxStatement :
+  (
+    < DEFINE >
+    (DefineClause)+
+  )?
+  (EvaluateStatement)+
+  < EOF >
+;
+
+DefineClause#interface :
+  DefineMeasureClause
+  |
+  DefineTableClause
+  |
+  DefineColumnClause
+  |
+  DefineVarClause
+;
+
+INJECT DefineMeasureClause :
+   implements org.eclipse.daanse.dax.model.api.DefineMeasureClause
+{
+   public String tableName() {
+      return ((IdToken) get(1)).name();
+   }
+
+   public String measureName() {
+      Node nameNode = get(2);
+      if (nameNode.getType() == QUOTED_ID) {
+         return ((IdToken) nameNode).name();
+      }
+      // LBRACKET ID RBRACKET form
+      return ((IdToken) get(3)).name();
+   }
+
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression expression() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+// DAX mandates the two-part 'Table'[Name] form for query-scoped measures.
+DefineMeasureClause :
+  < MEASURE >
+  ( < TABLE_NAME > | < ID > )
+  ( < QUOTED_ID > | < LBRACKET > < ID > < RBRACKET > )
+  < EQ >
+  Expression
+;
+
+INJECT DefineTableClause :
+   implements org.eclipse.daanse.dax.model.api.DefineTableClause
+{
+   public String name() {
+      return ((IdToken) get(1)).name();
+   }
+
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression expression() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+DefineTableClause :
+  < TABLE >
+  ( < TABLE_NAME > | < ID > )
+  < EQ >
+  Expression
+;
+
+INJECT DefineColumnClause :
+   implements org.eclipse.daanse.dax.model.api.DefineColumnClause
+{
+   public String tableName() {
+      return ((IdToken) get(1)).name();
+   }
+
+   public String columnName() {
+      Node nameNode = get(2);
+      if (nameNode.getType() == QUOTED_ID) {
+         return ((IdToken) nameNode).name();
+      }
+      // LBRACKET ID RBRACKET form
+      return ((IdToken) get(3)).name();
+   }
+
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression expression() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+// DAX mandates the two-part 'Table'[Name] form for query-scoped columns.
+DefineColumnClause :
+  < COLUMN >
+  ( < TABLE_NAME > | < ID > )
+  ( < QUOTED_ID > | < LBRACKET > < ID > < RBRACKET > )
+  < EQ >
+  Expression
+;
+
+INJECT DefineVarClause :
+   implements org.eclipse.daanse.dax.model.api.DefineVarClause
+{
+   public String name() {
+      Node nameNode = get(1);
+      if (nameNode instanceof IdToken token) {
+         return token.name();
+      }
+      return nameNode.getImage();
+   }
+
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression expression() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+}
+
+DefineVarClause :
+  < VAR >
+  < ID >
+  < EQ >
+  Expression
+;
+
+INJECT EvaluateStatement :
+   import java.util.Optional;
+   implements org.eclipse.daanse.dax.model.api.EvaluateStatement
+{
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression tableExpression() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+
+   public Optional<org.eclipse.daanse.dax.model.api.OrderByClause> orderByClause() {
+      return Optional.ofNullable(firstChildOfType(org.eclipse.daanse.dax.model.api.OrderByClause.class));
+   }
+}
+
+EvaluateStatement :
+  < EVALUATE >
+  Expression
+  (
+    OrderByClause
+  )?
+;
+
+INJECT OrderByClause :
+   import java.util.List;
+   import java.util.Optional;
+   implements org.eclipse.daanse.dax.model.api.OrderByClause
+{
+   public List<org.eclipse.daanse.dax.model.api.OrderByItem> orderByItems() {
+      return childrenOfType(org.eclipse.daanse.dax.model.api.OrderByItem.class);
+   }
+
+   public Optional<org.eclipse.daanse.dax.model.api.StartAtClause> startAtClause() {
+      return Optional.ofNullable(firstChildOfType(org.eclipse.daanse.dax.model.api.StartAtClause.class));
+   }
+}
+
+// Per the DAX specification START AT is part of the ORDER BY clause and
+// cannot occur outside of it. The value/item arity rule (never more START AT
+// values than ORDER BY items) is enforced in DaxParserWrapper, which reports
+// violations as DaxParserException with the clause position.
+OrderByClause :
+  < ORDER >
+  < BY >
+  OrderByItem
+  (
+    < COMMA >
+    OrderByItem
+  )*
+  (
+    StartAtClause
+  )?
+;
+
+INJECT OrderByItem :
+   import java.util.Optional;
+   import org.eclipse.daanse.dax.model.api.OrderByItem.SortDirection;
+   implements org.eclipse.daanse.dax.model.api.OrderByItem
+{
+   public org.eclipse.daanse.dax.model.api.expression.DaxExpression expression() {
+      return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+   }
+
+   public Optional<SortDirection> sortDirection() {
+      if (firstChildOfType(ASC) != null) return Optional.of(SortDirection.ASC);
+      if (firstChildOfType(DESC) != null) return Optional.of(SortDirection.DESC);
+      return Optional.empty();
+   }
+}
+
+OrderByItem#OrderByItem :
+  Expression
+  (
+    < ASC > | < DESC >
+  )?
+;
+
+INJECT StartAtClause :
+   import java.util.List;
+   implements org.eclipse.daanse.dax.model.api.StartAtClause
+{
+   public List<org.eclipse.daanse.dax.model.api.expression.StartAtValue> values() {
+      return childrenOfType(org.eclipse.daanse.dax.model.api.expression.StartAtValue.class);
+   }
+}
+
+StartAtClause :
+  < START >
+  < AT >
+  StartAtValue
+  (
+    < COMMA >
+    StartAtValue
+  )*
+;
+
+// Per the DAX specification a START AT value is a constant or an XMLA
+// @parameter reference - never a computed expression.
+StartAtValue#void :
+  Literal
+  |
+  < PARAMETER >
+;

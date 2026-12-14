@@ -1,0 +1,521 @@
+/*
+* Copyright (c) 2025 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+*
+* Contributors:
+*   Stefan Bischof (bipolis.org) - initial
+*/
+
+// DAX Expression Grammar
+
+Expression#interface :
+  LambdaExpression
+  |
+  LetExpression
+  |
+  OrExpression
+;
+
+// Entry point for parsing a standalone expression: the whole input must be
+// consumed, so that trailing garbage is reported as a parse error.
+ExpressionRoot#void :
+  Expression
+  < EOF >
+  {
+    // Drop the EOF token so that peekNode() yields the parsed expression.
+    popNode();
+  }
+;
+
+// Lambda Expression (parameter list) => body
+INJECT LambdaExpression :
+    implements Expression, org.eclipse.daanse.dax.model.api.expression.LambdaExpression
+{
+    public java.util.List<org.eclipse.daanse.dax.model.api.expression.ParameterDeclaration> parameters() {
+        return childrenOfType(org.eclipse.daanse.dax.model.api.expression.ParameterDeclaration.class);
+    }
+
+    public org.eclipse.daanse.dax.model.api.expression.DaxExpression body() {
+        return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+    }
+}
+
+LambdaExpression#(>1) :
+  < LPAREN >
+  (
+    ParameterDeclaration
+    (< COMMA > ParameterDeclaration)*
+  )?
+  < RPAREN >
+  < ARROW > =>||
+  Expression
+;
+
+INJECT ParameterDeclaration :
+    implements org.eclipse.daanse.dax.model.api.expression.ParameterDeclaration
+{
+    public String name() {
+        Node nameNode = getFirstChild();
+        if (nameNode instanceof IdToken token) {
+            return token.name();
+        }
+        return nameNode.getImage();
+    }
+
+    public java.util.Optional<String> typeName() {
+        // Check if there's a type annotation (: type_name)
+        for (int i = 0; i < size(); i++) {
+            if (get(i).getType() == COLON && i + 1 < size()) {
+                Node typeNode = get(i + 1);
+                if (typeNode instanceof IdToken token) {
+                    return java.util.Optional.of(token.name());
+                }
+                return java.util.Optional.of(typeNode.getImage());
+            }
+        }
+        return java.util.Optional.empty();
+    }
+}
+
+ParameterDeclaration :
+  < ID >
+  (< COLON > TypeName)?
+;
+
+// Type names can be keywords like TABLE or regular identifiers
+TypeName#void :
+  < ID >
+  | < TABLE >
+  | < VAR >
+  | < MEASURE >
+  | < COLUMN >
+;
+
+// LET Expression (VAR ... RETURN ...)
+INJECT LetExpression :
+    implements Expression, org.eclipse.daanse.dax.model.api.expression.LetExpression
+{
+    public java.util.List<org.eclipse.daanse.dax.model.api.expression.VariableDeclaration> variableDeclarations() {
+        return childrenOfType(org.eclipse.daanse.dax.model.api.expression.VariableDeclaration.class);
+    }
+
+    public org.eclipse.daanse.dax.model.api.expression.DaxExpression returnExpression() {
+        // The return expression is the last child of type DaxExpression (OrExpression)
+        java.util.List<org.eclipse.daanse.dax.model.api.expression.DaxExpression> exprs =
+            childrenOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+        return exprs.isEmpty() ? null : exprs.get(exprs.size() - 1);
+    }
+}
+
+LetExpression#(>1) :
+  (VariableDeclaration)+
+  < RETURN >
+  Expression
+;
+
+INJECT VariableDeclaration :
+    implements org.eclipse.daanse.dax.model.api.expression.VariableDeclaration
+{
+    public String name() {
+        Node nameNode = get(1);
+        if (nameNode instanceof IdToken token) {
+            return token.name();
+        }
+        return nameNode.getImage();
+    }
+
+    public org.eclipse.daanse.dax.model.api.expression.DaxExpression expression() {
+        return firstChildOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+    }
+}
+
+VariableDeclaration :
+  < VAR > =>||
+  < ID >
+  < EQ >
+  Expression
+;
+
+OrExpression#void :
+  AndExpression
+  (
+    ( < OR > | < DOUBLE_PIPE > )
+    AndExpression
+    #BinaryExpression(3)
+  )*
+;
+
+AndExpression#void :
+  ComparisonExpression
+  (
+    ( < AND > | < DOUBLE_AMPERSAND > )
+    ComparisonExpression
+    #BinaryExpression(3)
+  )*
+;
+
+INJECT BinaryExpression :
+    import org.eclipse.daanse.dax.model.api.expression.BinaryExpression.BinaryOperator;
+    implements Expression, org.eclipse.daanse.dax.model.api.expression.BinaryExpression
+{
+	String operatorString() {
+		return get(1).getImage();
+	}
+
+	@Override
+	public org.eclipse.daanse.dax.model.api.expression.DaxExpression left() {
+		return (org.eclipse.daanse.dax.model.api.expression.DaxExpression) getFirstChild();
+	}
+
+	@Override
+	public BinaryOperator operator() {
+		String op = operatorString();
+		return switch(op) {
+			case "+" -> BinaryOperator.ADD;
+			case "-" -> BinaryOperator.SUBTRACT;
+			case "*" -> BinaryOperator.MULTIPLY;
+			case "/" -> BinaryOperator.DIVIDE;
+			case "^" -> BinaryOperator.POWER;
+			case "=" -> BinaryOperator.EQUAL;
+			case "<>" -> BinaryOperator.NOT_EQUAL;
+			case "<" -> BinaryOperator.LESS_THAN;
+			case "<=" -> BinaryOperator.LESS_THAN_OR_EQUAL;
+			case ">" -> BinaryOperator.GREATER_THAN;
+			case ">=" -> BinaryOperator.GREATER_THAN_OR_EQUAL;
+			case "&&", "AND" -> BinaryOperator.AND;
+			case "||", "OR" -> BinaryOperator.OR;
+			case "&" -> BinaryOperator.CONCATENATE;
+			case "IN" -> BinaryOperator.IN;
+			default -> throw new IllegalStateException("Unknown operator: " + op);
+		};
+	}
+
+	@Override
+	public org.eclipse.daanse.dax.model.api.expression.DaxExpression right() {
+		return (org.eclipse.daanse.dax.model.api.expression.DaxExpression) getLastChild();
+	}
+}
+
+ComparisonExpression#void :
+  ConcatenationExpression
+  (
+    ( < EQ > | < NE > | < LT > | < GT > | < LE > | < GE > | < IN > )
+    ConcatenationExpression
+    #BinaryExpression(3)
+  )?
+;
+
+// Text concatenation binds looser than +/- per DAX operator precedence
+ConcatenationExpression#void :
+  AdditiveExpression
+  (
+    <AMPERSAND>
+    AdditiveExpression
+    #BinaryExpression(3)
+  )*
+;
+
+AdditiveExpression#void :
+  MultiplicativeExpression
+  (
+    ( <PLUS> | <MINUS> )
+    MultiplicativeExpression
+    #BinaryExpression(3)
+  )*
+;
+
+MultiplicativeExpression#void :
+  PowerExpression
+  (
+    ( <ASTERISK> | <SOLIDUS> )
+    PowerExpression
+    #BinaryExpression(3)
+  )*
+;
+
+// Exponentiation: binds tighter than * and /, right-associative.
+// Unary minus binds tighter than ^ (DAX: -2^2 == (-2)^2), which is
+// handled by UnaryExpression sitting below this level.
+PowerExpression#void :
+  UnaryExpression
+  (
+    <CARET>
+    PowerExpression
+    #BinaryExpression(3)
+  )?
+;
+
+INJECT UnaryExpression :
+    import org.eclipse.daanse.dax.model.api.expression.UnaryExpression.UnaryOperator;
+    implements Expression, org.eclipse.daanse.dax.model.api.expression.UnaryExpression
+{
+	@Override
+	public UnaryOperator operator() {
+		String op = getFirstChild().getImage();
+		return switch(op) {
+			case "+" -> UnaryOperator.PLUS;
+			case "-" -> UnaryOperator.MINUS;
+			case "NOT" -> UnaryOperator.NOT;
+			default -> throw new IllegalStateException("Unknown unary operator: " + op);
+		};
+	}
+
+	@Override
+	public org.eclipse.daanse.dax.model.api.expression.DaxExpression operand() {
+		return (org.eclipse.daanse.dax.model.api.expression.DaxExpression) get(1);
+	}
+}
+
+UnaryExpression :
+  (
+    <PLUS>
+    |
+    <MINUS>
+    |
+    <NOT>
+  )
+  UnaryExpression
+  |
+  PrimaryExpression
+;
+
+PrimaryExpression#void :
+    PrimaryPrefix
+    (
+      Arguments
+      #FunctionCall(+1)
+    )*
+;
+
+// DAX permits omitted arguments, e.g. RANKX(ALL('Product'), [Profit], , DESC)
+Arguments#void :
+    < LPAREN >
+    (
+      (Expression)?
+      (< COMMA > (Expression)?)*
+    )
+    < RPAREN >
+;
+
+PrimaryPrefix#void :
+      TableConstructor
+      |
+      Literal
+      |
+      // XMLA @parameter reference: valid any place a value is allowed
+      < PARAMETER >
+      |
+      KeywordFunctionCall
+      |
+      Identifier
+      |
+      < LPAREN > Expression < RPAREN >
+      {
+        // Drop the parentheses from the AST so that the inner expression
+        // becomes the node itself. Without this, the surrounding production
+        // wraps (LPAREN, expr, RPAREN) into a bogus UnaryExpression node.
+        popNode(); // RPAREN
+        Node parenthesizedExpression = popNode();
+        popNode(); // LPAREN
+        pushNode(parenthesizedExpression);
+      }
+;
+
+// DAX has functions named like the logical keywords: OR(x, y) and AND(x, y).
+// NOT(x) intentionally keeps parsing as a unary expression (semantically
+// identical), because NOT is also a prefix operator.
+KeywordFunctionCall#FunctionCall :
+  ( < OR > | < AND > )
+  < LPAREN >
+  (
+    Expression
+    (< COMMA > Expression)*
+  )?
+  < RPAREN >
+;
+
+// Table Constructor { (row1), (row2), ... }
+INJECT TableConstructor :
+    implements PrimaryExpression, org.eclipse.daanse.dax.model.api.expression.TableConstructor
+{
+    public java.util.List<org.eclipse.daanse.dax.model.api.expression.RowConstructor> rows() {
+        return childrenOfType(org.eclipse.daanse.dax.model.api.expression.RowConstructor.class);
+    }
+}
+
+TableConstructor :
+  < LBRACE >
+  (
+    TableElement
+    (< COMMA > TableElement)*
+  )?
+  < RBRACE >
+;
+
+// Table element can be a row constructor or a direct expression
+TableElement#void :
+  RowConstructor
+  |
+  Expression#RowConstructor
+;
+
+INJECT RowConstructor :
+    implements org.eclipse.daanse.dax.model.api.expression.RowConstructor
+{
+    public java.util.List<org.eclipse.daanse.dax.model.api.expression.DaxExpression> columns() {
+        return childrenOfType(org.eclipse.daanse.dax.model.api.expression.DaxExpression.class);
+    }
+}
+
+RowConstructor :
+  < LPAREN >
+  Expression
+  < COMMA > =>||
+  Expression
+  (< COMMA > Expression)*
+  < RPAREN >
+;
+
+INJECT interface Literal : extends PrimaryExpression
+
+Literal#interface :
+    <STRING_LITERAL>
+    |
+    <UNSIGNED_INTEGER_LITERAL>
+    |
+    <DECIMAL_NUMERIC_LITERAL>
+    |
+    <APPROX_NUMERIC_LITERAL>
+    |
+    <DATE_LITERAL>
+    |
+    <TRUE> #BooleanLiteral
+    |
+    <FALSE> #BooleanLiteral
+;
+
+INJECT BooleanLiteral :
+   implements Literal, org.eclipse.daanse.dax.model.api.expression.BooleanLiteral
+{
+   public boolean value() {
+      return "TRUE".equalsIgnoreCase(getImage());
+   }
+}
+
+INJECT Identifier :
+    import org.eclipse.daanse.dax.model.api.expression.Identifier.Part;
+    import org.eclipse.daanse.dax.model.api.expression.Identifier.PartKind;
+    implements PrimaryExpression, org.eclipse.daanse.dax.model.api.expression.Identifier
+{
+    // parts() and fullName() are inherited as interface defaults over the
+    // structured parts, keeping one source of truth with the record model.
+    public java.util.List<Part> structuredParts() {
+        java.util.List<Part> result = new java.util.ArrayList<>();
+        boolean afterDot = false;
+        boolean inBrackets = false;
+        for (int i = 0; i < size(); i++) {
+            Node child = get(i);
+            if (child.getType() == DOT) {
+                afterDot = true;
+                continue;
+            }
+            if (child.getType() == LBRACKET) {
+                inBrackets = true;
+                continue;
+            }
+            if (child.getType() == RBRACKET) {
+                inBrackets = false;
+                continue;
+            }
+            if (child instanceof IdToken token) {
+                PartKind kind;
+                if (child.getType() == TABLE_NAME) {
+                    kind = PartKind.TABLE;
+                } else if (child.getType() == QUOTED_ID || inBrackets) {
+                    kind = PartKind.BRACKETED;
+                } else {
+                    kind = PartKind.BARE;
+                }
+                result.add(new Part(token.name(), kind, afterDot));
+                afterDot = false;
+            } else if (child.getType() == ASC || child.getType() == DESC
+                    || child.getType() == DENSE || child.getType() == SKIP_) {
+                // Bare keyword used as an identifier-like argument, e.g. TOPN(n, t, expr, DESC)
+                result.add(new Part(child.getImage(), PartKind.BARE, afterDot));
+                afterDot = false;
+            }
+        }
+        return result;
+    }
+}
+
+Identifier#Identifier :
+  (
+    < TABLE_NAME >
+    |
+    < QUOTED_ID >
+    |
+    < LBRACKET >
+    < ID >
+    < RBRACKET >
+    |
+    < ID >
+  )
+  (
+    < QUOTED_ID >
+    |
+    < LBRACKET >
+    < ID >
+    < RBRACKET >
+  )?
+  (
+    // Hierarchy / variation reference, e.g. 'Date'[Date].[Year],
+    // and dotted function names, e.g. INFO.PARTITIONS()
+    < DOT >
+    (
+      < QUOTED_ID >
+      |
+      < LBRACKET >
+      < ID >
+      < RBRACKET >
+      |
+      < ID >
+    )
+  )*
+  |
+  // Keyword-ish bare arguments, e.g. the sort order in TOPN(n, t, expr, DESC)
+  // or the ties parameter in RANKX(t, expr, , DESC, DENSE)
+  ( < ASC > | < DESC > | < DENSE > | < SKIP_ > )
+;
+
+INJECT FunctionCall :
+    implements PrimaryExpression, org.eclipse.daanse.dax.model.api.expression.FunctionCall
+{
+	public String functionName() {
+		Node first = getFirstChild();
+		if (first instanceof IdToken token) {
+			return token.name();
+		}
+		if (first instanceof Identifier id) {
+			return id.fullName();
+		}
+		return first.getImage();
+	}
+
+	public java.util.List<org.eclipse.daanse.dax.model.api.expression.DaxExpression> arguments() {
+		// Skip the first child (function name) and collect remaining expression children
+		java.util.List<org.eclipse.daanse.dax.model.api.expression.DaxExpression> args = new java.util.ArrayList<>();
+		for (int i = 1; i < size(); i++) {
+			Node child = get(i);
+			if (child instanceof org.eclipse.daanse.dax.model.api.expression.DaxExpression) {
+				args.add((org.eclipse.daanse.dax.model.api.expression.DaxExpression) child);
+			}
+		}
+		return args;
+	}
+}

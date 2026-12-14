@@ -1,0 +1,3 @@
+DEFINE
+    VAR AddTax = (amount, rate : DOUBLE) => amount * (1 + rate)
+EVALUATE 'Sales'

@@ -1,0 +1,3 @@
+EVALUATE UNION(
+    CROSSJOIN(VALUES('Product'[Line]), VALUES('Markets'[Country])),
+    CROSSJOIN(VALUES('Product'[Line]), VALUES('Markets'[Country])))

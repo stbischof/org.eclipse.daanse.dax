@@ -1,0 +1,2 @@
+EVALUATE 'Sales'
+ORDER BY 'Sales'[Year] DESC, 'Sales'[Region] ASC

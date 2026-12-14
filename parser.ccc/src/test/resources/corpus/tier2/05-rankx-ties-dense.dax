@@ -1,0 +1,1 @@
+EVALUATE ADDCOLUMNS('Product', "Rank", RANKX(ALL('Product'), [Profit], , ASC, DENSE))

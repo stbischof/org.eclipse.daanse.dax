@@ -1,0 +1,342 @@
+/*
+* Copyright (c) 2025 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+*
+* Contributors:
+*   Stefan Bischof (bipolis.org) - initial
+*/
+
+// White space
+SKIP : " " | "\t" | "\n" | "\r" | "\f" ;
+
+INJECT PARSER_CLASS :
+{
+   /**
+    * Strip the opening/closing quote characters
+    * and also unescapes the doubled quote characters
+    * in the string.
+    */
+   public static String stripQuotes(String s) {
+      if (s.length() == 2) return "";
+      char quoteChar = s.charAt(s.length()-1);
+      s = s.substring(1, s.length()-1);
+      int numQuoteChars = 0;
+      if (s.indexOf(quoteChar) >=0) {
+         StringBuilder buf = new StringBuilder();
+         for (int i = 0; i< s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != quoteChar) buf.append(c);
+            else {
+              ++numQuoteChars;
+              if (numQuoteChars % 2 == 1) buf.append(quoteChar);
+            }
+         }
+         s = buf.toString();
+      }
+      return s;
+	  }
+}
+
+INJECT LEXER_CLASS :
+{
+  private int commentNesting, commentStartOffset;
+  private boolean allowNestedComments=true;
+
+  void setAllowNestedComments(boolean allowNestedComments) {
+      this.allowNestedComments = allowNestedComments;
+      if (!allowNestedComments && commentNesting > 1) commentNesting = 1;
+  }
+
+  private BASE_TOKEN_CLASS TOKEN_HOOK(BASE_TOKEN_CLASS tok) {
+    if (tok.getType() == SLASH_STAR) {
+      if (commentNesting==0) {
+        commentStartOffset=tok.getBeginOffset();
+      } else {
+        tok.setBeginOffset(commentStartOffset);
+      }
+      ++commentNesting;
+      if (!allowNestedComments) commentNesting = 1;
+    }
+    else if (tok.getType() == MULTI_LINE_COMMENT) {
+      --commentNesting;
+      tok.setBeginOffset(commentStartOffset);
+      if (commentNesting > 0) {
+         switchTo(LexicalState.IN_MULTI_LINE_COMMENT);
+      }
+    }
+    else if (tok.getType() == EOF && commentNesting !=0) {
+      tok.setBeginOffset(commentStartOffset);
+      tok.setType(INVALID);
+    }
+    else if (tok.getType() == DATE_LITERAL && !isValidDateTimeLiteral(tok.toString())) {
+      // Lexically well-formed, but not an existing date (e.g. dt"2024-02-31").
+      // Turning it into an INVALID token makes it a parse error instead of a
+      // failure that only surfaces later, when the value is accessed.
+      tok.setType(INVALID);
+    }
+    return tok;
+  }
+
+  /**
+   * Checks whether the image of a DATE_LITERAL denotes an existing date/time.
+   */
+  static boolean isValidDateTimeLiteral(String image) {
+     try {
+        return PARSER_PACKAGE.tree.DateTimeLiteral.parseDateTime(image) != null;
+     } catch (Exception e) {
+        return false;
+     }
+  }
+}
+
+// DAX knows two single line comment styles: "//" and "--"
+UNPARSED #Comment :
+  < SINGLE_LINE_COMMENT : ("//" | "--") (~["\n"])* ("\n")? > #SingleLineComment
+;
+
+<DEFAULT, IN_MULTI_LINE_COMMENT>
+UNPARSED #Comment :
+  <SLASH_STAR : "/*"> : IN_MULTI_LINE_COMMENT
+;
+
+< IN_MULTI_LINE_COMMENT >
+UNPARSED #Comment :
+  < MULTI_LINE_COMMENT : "*/" > #MultiLineComment : DEFAULT
+;
+
+< IN_MULTI_LINE_COMMENT >
+SKIP :
+  < ~[ ] >
+;
+
+/*
+ * Separators
+ */
+< DEFAULT >
+TOKEN #Separator :
+  < LPAREN : "(" >
+| < RPAREN : ")" >
+| < LBRACE : "{" >
+| < RBRACE : "}" >
+| < LBRACKET : "[" >
+| < RBRACKET : "]" >
+| < COMMA : "," >
+| < SEMICOLON : ";" >
+;
+
+// Keywords for DAX statements and expressions
+// Note: Some keywords like AND, OR, NOT, IN can appear in expressions
+// RETURN is special - it's only a keyword in LET expressions, otherwise it's an identifier
+TOKEN #Keyword:
+< DEFINE : "DEFINE" >
+| < EVALUATE : "EVALUATE" >
+| < ORDER : "ORDER" >
+| < BY : "BY" >
+| < START : "START" >
+| < AT : "AT" >
+| < VAR : "VAR" >
+| < MEASURE : "MEASURE" >
+| < TABLE : "TABLE" >
+| < COLUMN : "COLUMN" >
+| < ASC : "ASC" >
+| < DESC : "DESC" >
+| < SKIP_ : "SKIP" >
+| < DENSE : "DENSE" >
+| < IN : "IN" >
+| < AND : "AND" >
+| < OR : "OR" >
+| < NOT : "NOT" >
+| < TRUE : "TRUE" >
+| < FALSE : "FALSE" >
+| < RETURN : "RETURN" >
+;
+
+/*
+ * Operators
+ */
+< DEFAULT >
+TOKEN #Operator :
+  < ASTERISK : "*" >
+| < DOUBLE_AMPERSAND : "&&" >
+| < DOUBLE_PIPE : "||" >
+| < EQ : "=" >
+| < GE : ">=" >
+| < GT : ">" >
+| < LE : "<=" >
+| < LT : "<" >
+| < MINUS : "-" >
+| < NE : "<>" >
+| < PLUS : "+" >
+| < SOLIDUS : "/" >
+| < AMPERSAND : "&" >
+| < CARET : "^" >
+| < ARROW : "=>" >
+| < COLON : ":" >
+| < DOT : "." >
+;
+
+INCLUDE JAVA_IDENTIFIER_DEF
+
+TOKEN #IdToken :
+  < ID : <JAVA_IDENTIFIER_START> (<JAVA_IDENTIFIER_PART>)* >
+  |
+  < QUOTED_ID :
+    "["
+    (
+      (~["]"])
+    | "\t"
+    | "\n"
+    | "\r"
+    | "\r\n"
+    | ("]]")
+    )+
+    "]"
+  >
+  |
+  < TABLE_NAME :
+    "'"
+    (
+      (~["'"])
+    | ("''")
+    )+
+    "'"
+  >
+;
+
+INJECT IdToken :
+   import static PARSER_PACKAGE.PARSER_CLASS.stripQuotes;
+{
+   private String name;
+
+   public String name() {
+      if (name == null) {
+         String img = getImage();
+         name = img.charAt(0) == '[' || img.charAt(0) == '\'' ? stripQuotes(img) : img;
+      }
+      return name;
+   }
+}
+
+TOKEN #NumericLiteral :
+  < UNSIGNED_INTEGER_LITERAL : ([ "0"-"9" ])+ >
+  |
+  < DECIMAL_NUMERIC_LITERAL :
+    ([ "0"-"9" ])+ (".")? ([ "0"-"9" ])*
+  | "." ([ "0"-"9" ])+
+  >
+  |
+  < APPROX_NUMERIC_LITERAL :
+    (
+      < UNSIGNED_INTEGER_LITERAL >
+      |
+      < DECIMAL_NUMERIC_LITERAL >
+    )
+    < EXPONENT >
+  >
+  |
+  < #EXPONENT : [ "e", "E" ] ([ "+", "-" ])? ([ "0"-"9" ])+ >
+;
+
+TOKEN :
+  < STRING_LITERAL : <DOUBLE_QUOTED_STRING> > #StringLiteral
+  |
+  < #DOUBLE_QUOTED_STRING :
+    "\""
+    (
+      (~[ "\"" ])
+    | ("\"\"")
+    )*
+    "\""
+  >
+  |
+  // dt"yyyy-MM-dd" optionally followed by a time part, e.g. dt"2024-12-31 23:59:59"
+  < DATE_LITERAL :
+    "dt\""
+    <DATE_PART>
+    ( [ " ", "T" ] <TIME_PART> )?
+    "\""
+  > #DateTimeLiteral
+  |
+  < #DATE_PART :
+    <DIGIT> <DIGIT> <DIGIT> <DIGIT> "-" <DIGIT> <DIGIT> "-" <DIGIT> <DIGIT>
+  >
+  |
+  < #TIME_PART :
+    <DIGIT> <DIGIT> ":" <DIGIT> <DIGIT> ( ":" <DIGIT> <DIGIT> )?
+  >
+  |
+  < #DIGIT : [ "0"-"9" ] >
+;
+
+// XMLA query parameter reference, e.g. @Year. One token including the "@",
+// so no whitespace may separate the "@" from the name. Not named AT_...:
+// there is already an AT keyword token (START AT).
+TOKEN :
+  < PARAMETER : "@" <JAVA_IDENTIFIER_START> (<JAVA_IDENTIFIER_PART>)* > #ParameterReference
+;
+
+INJECT ParameterReference :
+   implements PrimaryExpression, org.eclipse.daanse.dax.model.api.expression.ParameterReference
+{
+   public String name() {
+      return getImage().substring(1);
+   }
+}
+
+INJECT StringLiteral :
+   import static PARSER_PACKAGE.PARSER_CLASS.stripQuotes;
+   implements org.eclipse.daanse.dax.model.api.expression.StringLiteral
+{
+   private String value;
+
+   public String value() {
+      if (value == null) value = stripQuotes(getImage());
+      return value;
+   }
+}
+
+INJECT NumericLiteral :
+  import java.math.BigDecimal;
+  implements org.eclipse.daanse.dax.model.api.expression.NumericLiteral
+{
+   public BigDecimal value() {
+      return new BigDecimal(getImage());
+   }
+}
+
+INJECT DateTimeLiteral :
+   import java.time.LocalDateTime;
+   import java.time.format.DateTimeFormatter;
+   import java.time.format.ResolverStyle;
+   import static PARSER_PACKAGE.PARSER_CLASS.stripQuotes;
+   implements org.eclipse.daanse.dax.model.api.expression.DateTimeLiteral
+{
+   private static final DateTimeFormatter DATE_TIME_FORMAT =
+       DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT);
+
+   /**
+    * Parses the image of a DATE_LITERAL token (including the dt"..." decoration).
+    * The lexer already guarantees the shape yyyy-MM-dd[(T| )HH:mm[:ss]], so only
+    * non-existing dates (like 2024-02-31) can still fail here. Such tokens are
+    * rejected by the lexer, so a well-formed token always yields a value.
+    */
+   public static LocalDateTime parseDateTime(String image) {
+      String dateStr = stripQuotes(image.substring(2)); // Remove the leading "dt"
+      dateStr = dateStr.replace('T', ' ');
+      if (dateStr.length() == 10) {
+          dateStr = dateStr + " 00:00:00";
+      } else if (dateStr.length() == 16) {
+          dateStr = dateStr + ":00";
+      }
+      return LocalDateTime.parse(dateStr, DATE_TIME_FORMAT);
+   }
+
+   public LocalDateTime value() {
+      return parseDateTime(getImage());
+   }
+}

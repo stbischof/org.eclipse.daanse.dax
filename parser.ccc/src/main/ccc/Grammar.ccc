@@ -1,0 +1,78 @@
+/*
+* Copyright (c) 2025 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+*
+* Contributors:
+*   Stefan Bischof (bipolis.org) - initial
+*/
+
+// DAX Parser Grammar
+BASE_NAME = Dax;
+IGNORE_CASE = true;
+PARSER_PACKAGE = org.eclipse.daanse.dax.parser.ccc;
+NODE_PACKAGE = org.eclipse.daanse.dax.parser.ccc.tree;
+TABS_TO_SPACES = 4;
+PRESERVE_TABS = true;
+ENSURE_FINAL_EOL;
+SMART_NODE_CREATION=true;
+COPYRIGHT_BLURB="""
+     *
+     * Copyright (c) 2025 Contributors to the Eclipse Foundation.
+     *
+     * This program and the accompanying materials are made
+     * available under the terms of the Eclipse Public License 2.0
+     * which is available at https://www.eclipse.org/legal/epl-2.0/
+     *
+     * SPDX-License-Identifier: EPL-2.0
+     *
+     * Contributors: see corresponding .ccc file
+     """;
+
+INJECT PARSER_CLASS :
+  import java.util.List;
+  import java.io.File;
+{
+   public static void main(String[] args) {
+      if (args.length==0) System.err.println("No input file specified.");
+      else for (int i=0; i< args.length; i++) {
+        System.out.println("Parsing file " + args[i]);
+        parseFile(new File(args[i]), true);
+      }
+   }
+
+   public static void parseFile(File file, boolean dumpTree) {
+       if (!file.exists()) {
+           System.err.println("File " + file + " does not exist.");
+           return;
+       }
+       if (file.isDirectory()) {
+           for (File f : file.listFiles()) {
+              if (f.isFile() && f.getPath().endsWith(".dax")) {
+                parseFile(f, dumpTree);
+              }
+           }
+           return;
+       }
+       try {
+          PARSER_CLASS parser = new PARSER_CLASS(file.toPath());
+          parser.DaxStatement();
+          Node root = parser.peekNode();
+          if (dumpTree) {
+              root.dump("");
+          }
+       }
+       catch (Exception e) {
+          System.err.println("error parsing file: " + file);
+          e.printStackTrace();
+       }
+   }
+}
+
+INCLUDE "Lexer.inc.ccc"
+INCLUDE "Expressions.inc.ccc"
+INCLUDE "Statements.inc.ccc"

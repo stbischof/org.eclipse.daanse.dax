@@ -1,0 +1,6 @@
+DEFINE
+    MEASURE 'Sales'[Total] = SUM('Sales'[Amount])
+    VAR Threshold = 100
+    TABLE FilteredSales = FILTER('Sales', 'Sales'[Amount] > Threshold)
+    COLUMN 'Sales'[Profit] = 'Sales'[Amount] - 'Sales'[Cost]
+EVALUATE FilteredSales

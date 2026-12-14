@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<!--
+/*********************************************************************
+* Copyright (c) 2024 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+**********************************************************************/
+-->
+<project
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+  xmlns="http://maven.apache.org/POM/4.0.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.eclipse.daanse</groupId>
+    <artifactId>org.eclipse.daanse.pom.parent</artifactId>
+    <version>0.0.7</version>
+  </parent>
+
+  <artifactId>org.eclipse.daanse.dax</artifactId>
+  <version>${revision}</version>
+  <packaging>pom</packaging>
+  <name>Eclipse Daanse DAX Language Processing</name>
+  <description>Complete DAX (Data Analysis Expressions) language processing
+    framework with advanced parsing, abstract syntax tree modeling, and code
+    generation capabilities. Provides comprehensive support for DAX statement
+    types including EVALUATE, DEFINE, and calculated expressions with pluggable
+    parser implementations and bidirectional text conversion.</description>
+
+  <properties>
+    <revision>0.0.1-SNAPSHOT</revision>
+    <scm.repo.detail>org.eclipse.daanse.dax</scm.repo.detail>
+    <!-- Override parent-managed 4.9.0/1.17.5: those cannot read the
+         Java 25 class files of org.eclipse.daanse.olap.api. -->
+    <mockito.version>5.14.1</mockito.version>
+    <bytebuddy.version>1.18.3</bytebuddy.version>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>ossrh</id>
+      <name>Sonatype Nexus Snapshots</name>
+      <url>https://central.sonatype.com/repository/maven-snapshots</url>
+      <releases>
+        <enabled>false</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+
+  <modules>
+    <module>model.api</module>
+    <module>model.record</module>
+    <module>parser.api</module>
+    <module>parser.ccc</module>
+    <module>unparser.api</module>
+    <module>unparser.simple</module>
+    <module>unparser.formatted</module>
+    <module>transform.api</module>
+    <module>transform.mdx</module>
+    <module>engine.api</module>
+    <module>engine.core</module>
+    <module>engine.demo</module>
+  </modules>
+
+  <dependencies>
+
+    <dependency>
+      <groupId>org.osgi</groupId>
+      <artifactId>org.osgi.annotation.bundle</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.osgi</groupId>
+      <artifactId>org.osgi.annotation.versioning</artifactId>
+      <version>1.1.2</version>
+    </dependency>
+  </dependencies>
+
+</project>
