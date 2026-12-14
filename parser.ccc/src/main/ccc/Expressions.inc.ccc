@@ -185,6 +185,31 @@ TruthValue#void :
    ]
 ;
 
+INJECT UnquotedEntity :
+   implements org.eclipse.daanse.dax.model.api.expression.Entity
+{
+   public String name() {
+      return firstChildOfType(FunctionName.class).getImage();
+   }
+}
+
+// A table whose name needs no quotes may stand without them before a
+// column, e.g. Sales[Amount] for 'Sales'[Amount]: the same Identifier of an
+// Entity and a Scalar.
+UnquotedEntityLA#scan :
+   < IDENTIFIER > < COLUMN_REFERENCE >
+;
+
+UnquotedEntity#UnquotedEntity :
+   < IDENTIFIER >
+;
+
+UnquotedEntityReference#void :
+   UnquotedEntity
+   < COLUMN_REFERENCE >
+   #Identifier(2)
+;
+
 // Void: a primary expression is always represented by whichever concrete
 // node matched; no separate wrapper node is created. A parenthesized
 // expression, e.g. (5 + 4), is likewise transparent: the parens are pure
@@ -207,6 +232,8 @@ PrimaryExpression#void :
    TableConstructor
    |
    SCAN FunctionCallLA => FunctionCall
+   |
+   SCAN UnquotedEntityLA => UnquotedEntityReference
    |
    SCAN {isVariableInScope(getToken(1).getImage())} => VariableReference
    |
