@@ -392,6 +392,22 @@ class OlapDaxEngineTest {
     }
 
     @Test
+    void aStoredMeasureOfWholeNumbersHasWholeCellsWhateverTypeTheSourceSumsThemIn() throws Exception {
+        Member units = measure("Units");
+        org.eclipse.daanse.olap.api.aggregator.Aggregator sum = mock(org.eclipse.daanse.olap.api.aggregator.Aggregator.class);
+        when(sum.getName()).thenReturn("sum");
+        when(units.getPropertyValue("AGGREGATION_TYPE")).thenReturn(sum);
+        when(units.getPropertyValue("DATATYPE")).thenReturn("Integer");
+        when(cube.getMeasures()).thenReturn(List.of(units));
+        CellSet cellSet = cellSet(null, new Object[][] { { new java.math.BigDecimal("60398") } });
+        when(olapStatement.executeQuery(anyString())).thenReturn(cellSet);
+        try (DaxQueryStatement statement = engine.createStatement(connection, Map.of());
+                DaxResult result = statement.execute("EVALUATE ROW(\"U\", [Units])")) {
+            assertThat(rows(result.nextTable())).containsExactly(List.of(60398L));
+        }
+    }
+
+    @Test
     void aRowOfMeasuresIsOneRowWhenBlank() throws Exception {
         CellSet cellSet = cellSet(null, new Object[][] { { null } });
         when(olapStatement.executeQuery(anyString())).thenReturn(cellSet);
