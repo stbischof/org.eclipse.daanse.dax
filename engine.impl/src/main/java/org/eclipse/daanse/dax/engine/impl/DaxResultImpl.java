@@ -78,10 +78,14 @@ final class DaxResultImpl implements DaxResult {
         }
         control.check();
         EvaluatePlan plan = plans.get(next);
-        List<List<Object>> rows = rows(plan.table());
-        next++;
-        current = new DaxTableImpl(plan.table().columns(), sorted(rows, plan.orderBy()), control);
-        return current;
+        try {
+            List<List<Object>> rows = rows(plan.table());
+            next++;
+            current = new DaxTableImpl(plan.table().columns(), sorted(rows, plan.orderBy()), control);
+            return current;
+        } catch (RuntimeException e) {
+            throw new DaxExecutionException("computing the table failed: " + e.getMessage(), e);
+        }
     }
 
     @Override

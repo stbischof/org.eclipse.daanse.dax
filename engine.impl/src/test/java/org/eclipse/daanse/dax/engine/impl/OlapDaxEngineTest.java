@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.eclipse.daanse.dax.engine.api.DaxCancelledException;
 import org.eclipse.daanse.dax.engine.api.DaxColumn;
+import org.eclipse.daanse.dax.engine.api.DaxExecutionException;
 import org.eclipse.daanse.dax.engine.api.DaxQueryStatement;
 import org.eclipse.daanse.dax.engine.api.DaxResult;
 import org.eclipse.daanse.dax.engine.api.DaxSemanticException;
@@ -393,6 +394,17 @@ class OlapDaxEngineTest {
         try (DaxQueryStatement statement = engine.createStatement(connection, Map.of());
                 DaxResult result = statement.execute("EVALUATE ROW(\"Total\", [Sales Amount])")) {
             assertThat(rows(result.nextTable())).isEmpty();
+        }
+    }
+
+    @Test
+    void aFailureWhileTheTableIsComputedIsAnExecutionError() throws Exception {
+        when(connection.createStatement()).thenThrow(new IllegalStateException("the connection is closed"));
+        try (DaxQueryStatement statement = engine.createStatement(connection, Map.of());
+                DaxResult result = statement.execute("EVALUATE ROW(\"Total\", [Sales Amount])")) {
+            assertThatThrownBy(result::nextTable).isInstanceOf(DaxExecutionException.class)
+                    .hasMessageContaining("the connection is closed")
+                    .hasCauseInstanceOf(IllegalStateException.class);
         }
     }
 

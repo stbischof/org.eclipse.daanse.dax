@@ -653,6 +653,20 @@ class BinderTest {
     }
 
     @Test
+    void aNameNoFunctionHasIsUnknownAndAFunctionOfDaxNotYetBoundIsUnsupported() {
+        assertThatThrownBy(() -> bind("EVALUATE ROW(\"x\", NOSUCHFUNCTION(1))")).as("an unknown name")
+                .isInstanceOf(DaxSemanticException.class)
+                .hasMessage("Failed to resolve name 'NOSUCHFUNCTION'. It is not a valid table or a function name.");
+        assertThatThrownBy(() -> bind("EVALUATE NOSUCHTABLE(1)")).as("an unknown table function")
+                .hasMessage("Failed to resolve name 'NOSUCHTABLE'. It is not a valid table or a function name.");
+        assertThatThrownBy(() -> bind("EVALUATE ROW(\"x\", IF(TRUE, 1, 2))")).as("a function of DAX")
+                .isInstanceOf(DaxSemanticException.class).hasMessageStartingWith("the function IF ")
+                .hasMessageEndingWith(" is not supported yet");
+        assertThatThrownBy(() -> bind("EVALUATE TREATAS({1}, 'Product'[Category])")).as("a table function of DAX")
+                .hasMessage("the table function TREATAS is not supported yet");
+    }
+
+    @Test
     void aSignedNumberIsAConstant() throws Exception {
         ConstantTable whole = (ConstantTable) single("EVALUATE {-1, +2, - -3}");
         ConstantTable decimal = (ConstantTable) single("EVALUATE {-2.5}");
