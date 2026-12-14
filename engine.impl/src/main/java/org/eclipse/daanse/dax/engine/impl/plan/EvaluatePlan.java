@@ -20,12 +20,26 @@ import java.util.Objects;
  *
  * @param table   how to compute the table
  * @param orderBy how to sort it; empty to keep the order of computing
+ * @param width   how many of the table's first columns are the result's; the others are computed to sort by
  */
-public record EvaluatePlan(TablePlan table, List<SortKey> orderBy) {
+public record EvaluatePlan(TablePlan table, List<SortKey> orderBy, int width) {
 
     public EvaluatePlan {
         Objects.requireNonNull(table, "table");
         orderBy = List.copyOf(orderBy);
+        if (width < 0 || width > table.columns().size()) {
+            throw new IllegalArgumentException("width " + width);
+        }
+    }
+
+    /** A plan whose result has all columns of the table. */
+    public EvaluatePlan(TablePlan table, List<SortKey> orderBy) {
+        this(table, orderBy, table.columns().size());
+    }
+
+    /** @return the columns of the result */
+    public List<org.eclipse.daanse.dax.engine.api.DaxColumn> columns() {
+        return table.columns().subList(0, width);
     }
 
     /**
