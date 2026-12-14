@@ -2032,8 +2032,6 @@ public final class Binder {
         case StringLiteral string -> new Constant(string.value());
         case BooleanLiteral bool -> new Constant(bool.value());
         case DateTimeLiteral dateTime -> new Constant(dateTime.value());
-        case Keyword keyword when keyword.name().equalsIgnoreCase("TRUE") -> new Constant(Boolean.TRUE);
-        case Keyword keyword when keyword.name().equalsIgnoreCase("FALSE") -> new Constant(Boolean.FALSE);
         case FunctionCall call when call.functionName().equalsIgnoreCase("ISBLANK") ->
             new IsBlank(scalar(onlyArgument(call, "ISBLANK takes one value"), row));
         case FunctionCall call when call.functionName().equalsIgnoreCase("NOT") ->
@@ -2046,8 +2044,6 @@ public final class Binder {
         case FunctionCall call when call.functionName().equalsIgnoreCase("COUNTROWS") -> countRows(call, row);
         case FunctionCall call when call.arguments().isEmpty() -> switch (call.functionName().toUpperCase(Locale.ROOT)) {
             case "BLANK" -> new Constant(null);
-            case "TRUE" -> new Constant(Boolean.TRUE);
-            case "FALSE" -> new Constant(Boolean.FALSE);
             default -> throw notSupported("the function " + call.functionName() + where(row));
             };
         case BooleanExpression comparison when comparison.operator() == BooleanOperator.IN -> in(comparison, row);
