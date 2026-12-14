@@ -95,6 +95,7 @@ class RoundTripTest {
             "EVALUATE FILTER('Sales', 'Sales'[Status] IN {\"A\", \"B\"})", //
             "EVALUATE {(1, \"a\", true), (2, \"b\", false)}", //
             "EVALUATE {1, 2.5, 3}", //
+            "EVALUATE {1.5e-3, 2E3, .5}", //
             "EVALUATE ROW(\"x\", 1 - (2 - 3), \"y\", (1 - 2) - 3, \"z\", 2 ^ (3 ^ 2))", //
             "EVALUATE ROW(\"x\", \"a\" & (1 + 2) & [Measure])", //
             "EVALUATE TOPN(10, 'Sales', 'Sales'[Amount], DESC)", //
