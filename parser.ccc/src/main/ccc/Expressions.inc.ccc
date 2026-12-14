@@ -79,7 +79,7 @@ INJECT FunctionCall :
 // #TableConstructor above: a call with a single argument, e.g. ALL('Sales'),
 // would otherwise risk collapsing to just that argument.
 FunctionCall#FunctionCall :
-   < IDENTIFIER >
+   ( < IDENTIFIER > | < DOTTED_NAME > )
    < LPAREN >
    [ Expression ( < COMMA > Expression )* ]
    < RPAREN >
@@ -90,7 +90,7 @@ FunctionCall#FunctionCall :
 // FunctionCall requires that IDENTIFIER be immediately followed by LPAREN;
 // anything else starting with IDENTIFIER is a bare Keyword instead.
 FunctionCallLA#scan :
-   < IDENTIFIER > < LPAREN >
+   ( < IDENTIFIER > | < DOTTED_NAME > ) < LPAREN >
 ;
 
 INJECT Keyword :

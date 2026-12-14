@@ -222,6 +222,13 @@ TOKEN :
    < IDENTIFIER : ["a"-"z","A"-"Z","_"] (["a"-"z","A"-"Z","0"-"9","_"])* > #FunctionName
 ;
 
+// A function name with dots, e.g. INFO.PARTITIONS or T.INV.2T: a part after
+// a dot may start with a digit. Longer than the IDENTIFIER it starts with, so
+// the lexer takes it whole; only a function call takes it.
+TOKEN :
+   < DOTTED_NAME : ["a"-"z","A"-"Z","_"] (["a"-"z","A"-"Z","0"-"9","_"])* ("." (["a"-"z","A"-"Z","0"-"9","_"])+)+ > #FunctionName
+;
+
 // A DAX scalar (column) reference in square brackets, e.g. [Status]; a
 // closing bracket in the name is doubled, e.g. [Col]] name] for "Col] name",
 // as a quote in a table name is. Always paired with a preceding entity
