@@ -27,15 +27,6 @@
 
 -runvm.coverage: -javaagent:${repo;org.jacoco.agent.rt}=destfile=${target-dir}/jacoco.exec
 
--runpath.log: \
-	ch.qos.logback.classic,\
-	ch.qos.logback.core,\
-	slf4j.api
-
--runproperties.logback:\
-	org.osgi.framework.bootdelegation=org.mockito.internal.creation.bytebuddy.inject,\
-	logback.configurationFile=${project.build.testOutputDirectory}/logback-test.xml
-
 -runsystemcapabilities: ${native_capability}
 
 -resolve.effective: active

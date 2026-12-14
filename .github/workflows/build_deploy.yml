@@ -7,13 +7,23 @@ on:
   pull_request:
     branches:
       - 'main'
+  # a weekly build of main deploys fresh snapshots even without a push, and a
+  # run by hand does the same
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'
 
 jobs:
   build_test:
+    # the reusable workflow publishes the JUnit results as a check run; a called
+    # workflow cannot widen the caller's token, so the scope is granted here
+    permissions:
+      contents: read
+      checks: write
     uses: eclipse-daanse/.github/.github/workflows/reuse_java_build_test.yml@main
 
   maven_deploy:
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     needs: build_test
     uses: eclipse-daanse/.github/.github/workflows/reuse_java_deploy.yml@main
     secrets: inherit
