@@ -41,7 +41,11 @@ class TheRowsOfADimensionTableTest {
     private static final LevelColumns FERRY = new LevelColumns(List.of(column("ferry_id", ValueKind.INTEGER)),
             column("ferry_name", ValueKind.STRING), null, column("cars", ValueKind.INTEGER), List.of(), null);
 
-    private static final World ELBE = World.of(Olap.catalog("Elbe").cube("Ferries", c -> c
+    private static final World ELBE = elbe();
+
+    /** A new world of the Elbe ferries, for the tests that ask it otherwise. */
+    static World elbe() {
+        return World.of(Olap.catalog("Elbe").cube("Ferries", c -> c
             .dimension("Ferry", d -> d
                     .hierarchy("Crossing", h -> h.allMember("All Ferries").rows(RelationalSource.Table.of(FERRIES),
                             column("ferry_id", ValueKind.INTEGER))
@@ -55,6 +59,7 @@ class TheRowsOfADimensionTableTest {
                 ferry(store, "Sachsen-Anhalt", 302, 3, "Coswig", 8, "Elbfähren West", 20);
                 ferry(store, "Sachsen-Anhalt", 302, 4, "Aken", 10, "Elbfähren West", 15);
             });
+    }
 
     private static void ferry(org.eclipse.daanse.olap.provider.memory.MemoryStore store, String state, int elbeKm,
             int id, String name, int cars, String operator, int trips) {
