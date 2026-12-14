@@ -85,8 +85,12 @@ public class DaxParserWrapper implements org.eclipse.daanse.dax.parser.api.DaxPa
     public DaxExpression parseExpression() throws DaxParserException {
         logger.debug("Parsing DAX expression");
         try {
-            // ExpressionRoot requires EOF, so trailing garbage is a parse error
+            // ExpressionRoot requires EOF, so trailing garbage is a parse error; the end-of-input token it consumed
+            // last stands on the node stack above the expression
             delegate.ExpressionRoot();
+            if (!(delegate.peekNode() instanceof DaxExpression)) {
+                delegate.popNode();
+            }
             DaxExpression result = (DaxExpression) delegate.peekNode();
             logger.debug("Successfully parsed DAX expression: {}", result.getClass().getSimpleName());
             return result;
