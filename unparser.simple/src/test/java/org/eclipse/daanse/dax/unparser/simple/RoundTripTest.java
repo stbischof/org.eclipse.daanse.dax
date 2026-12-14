@@ -15,10 +15,11 @@ package org.eclipse.daanse.dax.unparser.simple;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import java.util.ServiceLoader;
+
 import org.eclipse.daanse.dax.model.api.DaxStatement;
 import org.eclipse.daanse.dax.parser.api.DaxParserException;
 import org.eclipse.daanse.dax.parser.api.DaxParserProvider;
-import org.eclipse.daanse.dax.parser.ccc.CCCDaxParserProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -36,12 +37,9 @@ class RoundTripTest {
 
     private final SimpleUnparser unparser = new SimpleUnparser();
 
-    /**
-     * The CCC parser lives in a package that the parser.ccc bundle does not
-     * export; this is a plain surefire test, and {@code tests.bnd} keeps the
-     * parser packages out of the OSGi test fragment's imports.
-     */
-    private final DaxParserProvider parserProvider = new CCCDaxParserProvider();
+    /** The parser, found through its api by the service loader. */
+    private final DaxParserProvider parserProvider = ServiceLoader.load(DaxParserProvider.class)
+            .findFirst().orElseThrow();
 
     private DaxStatement parse(String dax) throws DaxParserException {
         return parserProvider.newParser(dax).parseDaxStatement();

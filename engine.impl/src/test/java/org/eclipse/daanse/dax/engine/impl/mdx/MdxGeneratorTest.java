@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.eclipse.daanse.dax.engine.impl.Parsers;
 import org.eclipse.daanse.dax.engine.api.DaxSemanticException;
 import org.eclipse.daanse.dax.engine.api.DaxType;
 import org.eclipse.daanse.dax.engine.impl.TestModel;
@@ -60,7 +61,6 @@ import org.eclipse.daanse.dax.engine.impl.plan.Summarize;
 import org.eclipse.daanse.dax.engine.impl.plan.TopN;
 import org.eclipse.daanse.dax.model.api.expression.BooleanExpression.BooleanOperator;
 import org.eclipse.daanse.dax.model.api.expression.LogicalExpression.LogicalOperator;
-import org.eclipse.daanse.dax.parser.ccc.CCCDaxParserProvider;
 import org.junit.jupiter.api.Test;
 
 class MdxGeneratorTest {
@@ -93,7 +93,7 @@ class MdxGeneratorTest {
 
     @Test
     void r10FilterBecomesFilterSet() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE FILTER(VALUES('Markets'[Country]), [Sales] > 100000)").parseDaxStatement());
         Summarize summarize = (Summarize) plan.evaluates().get(0).table();
         assertThat(summarize).isEqualTo(new Summarize(List.of(MARKETS), List.of(), Optional.of(
@@ -107,7 +107,7 @@ class MdxGeneratorTest {
 
     @Test
     void currencyOfTextIsANumberTheCubeCompares() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE FILTER(VALUES('Markets'[Country]), [Sales] >= CURRENCY(\"442\"))")
                 .parseDaxStatement());
         MdxQuery query = MdxGenerator.summarize("[SteelWheelsSales]", (Summarize) plan.evaluates().get(0).table());
@@ -117,7 +117,7 @@ class MdxGeneratorTest {
 
     @Test
     void currencyOfMeasureIsRoundedByTheCube() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE FILTER(VALUES('Markets'[Country]), CURRENCY([Sales]) > 100)")
                 .parseDaxStatement());
         MdxQuery query = MdxGenerator.summarize("[SteelWheelsSales]", (Summarize) plan.evaluates().get(0).table());
@@ -127,7 +127,7 @@ class MdxGeneratorTest {
 
     @Test
     void topNByMeasureBecomesTopCount() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE TOPN(10, VALUES('Markets'[Country]), [Sales])").parseDaxStatement());
         MdxQuery query = MdxGenerator.summarize("[SteelWheelsSales]", (Summarize) plan.evaluates().get(0).table());
         assertThat(query.text()).isEqualTo("SELECT {} ON COLUMNS, "
@@ -149,7 +149,7 @@ class MdxGeneratorTest {
 
     @Test
     void isBlankOfMeasureIsIsEmptyOfCalculatedMember() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser(
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser(
                 "EVALUATE SUMMARIZECOLUMNS('Markets'[Country], \"S\", [Sales], \"No Sales\", ISBLANK([Sales]))")
                 .parseDaxStatement());
         MdxQuery query = MdxGenerator.summarize("[SteelWheelsSales]", (Summarize) plan.evaluates().get(0).table());
@@ -161,7 +161,7 @@ class MdxGeneratorTest {
 
     @Test
     void rowOfIsBlankOfMeasures() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE ROW(\"a\", ISBLANK([Sales]), \"b\", NOT(ISBLANK('Measures'[Unit Sales])))")
                 .parseDaxStatement());
         MdxQuery query = MdxGenerator.summarize("[Sales]", (Summarize) plan.evaluates().get(0).table());
@@ -173,7 +173,7 @@ class MdxGeneratorTest {
 
     private static String mdx(String dax) throws Exception {
         QueryPlan plan = new Binder(TestModel.model(), Map.of())
-                .bind(new CCCDaxParserProvider().newParser(dax).parseDaxStatement());
+                .bind(Parsers.DAX.newParser(dax).parseDaxStatement());
         return MdxGenerator.summarize("[C]", (Summarize) plan.evaluates().get(0).table()).text();
     }
 
@@ -285,7 +285,7 @@ class MdxGeneratorTest {
 
     @Test
     void countRowsOfTableByGroupsCountsTheMembersOfItsDeepestLevel() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(101, ADDCOLUMNS(KEEPFILTERS(VALUES('Product'[Category])),
                     "M0", CALCULATE(COUNTROWS('Product'))), 'Product'[Category], 1)
                 ORDER BY 'Product'[Category]""").parseDaxStatement());
@@ -306,7 +306,7 @@ class MdxGeneratorTest {
 
     @Test
     void generateTopNForEachRow() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE GENERATE(VALUES('Date'[Year]), TOPN(3, VALUES('Markets'[Country]), [Sales]))")
                 .parseDaxStatement());
         MdxQuery query = MdxGenerator.generate("[C]", (Generate) plan.evaluates().get(0).table());
@@ -320,7 +320,7 @@ class MdxGeneratorTest {
 
     @Test
     void generateOfFilteredTableAndGroupingWithMeasures() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser(
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser(
                 "EVALUATE GENERATE(KEEPFILTERS(FILTER(VALUES('Product'[Category]), 'Product'[Category] = \"Bikes\")), "
                         + "SUMMARIZECOLUMNS('Markets'[Country], 'Date'[Year], \"S\", [Sales]))")
                 .parseDaxStatement());
@@ -335,7 +335,7 @@ class MdxGeneratorTest {
 
     @Test
     void calculateTableOfGenerateFilteredOnItsFirstTable() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, CALCULATETABLE(ADDCOLUMNS(KEEPFILTERS(GENERATE(
                         KEEPFILTERS(VALUES('Product'[Category])),
                         FILTER(KEEPFILTERS(VALUES('Product'[Subcategory])),
@@ -355,7 +355,7 @@ class MdxGeneratorTest {
 
     @Test
     void calculateTableOfGenerateFilteredOnOtherTablesIsTheSlicer() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(GENERATE(VALUES('Product'[Category]), VALUES('Date'[Year])),
                     FILTER(VALUES('Markets'[Country]), 'Markets'[Country] = "Canada"))
                 """).parseDaxStatement());
@@ -368,7 +368,7 @@ class MdxGeneratorTest {
 
     @Test
     void generateOfRowComputesItForEachRow() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE GENERATE(VALUES('Product'[Category]), ROW(\"N\", ISBLANK([Sales])))")
                 .parseDaxStatement());
         MdxQuery query = MdxGenerator.generate("[C]", (Generate) plan.evaluates().get(0).table());
@@ -379,7 +379,7 @@ class MdxGeneratorTest {
 
     @Test
     void generateWithoutMeasuresIsASlicerOfItsTuples() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(ROW("S", [Sales]), KEEPFILTERS(GENERATE(KEEPFILTERS(VALUES('Date'[Year])),
                     FILTER(KEEPFILTERS(VALUES('Markets'[Country])), NOT(ISBLANK([Sales]))))))
                 """).parseDaxStatement());
@@ -392,7 +392,7 @@ class MdxGeneratorTest {
 
     @Test
     void orFunctionOfMeasuresFiltersTheGroups() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, ADDCOLUMNS(KEEPFILTERS(FILTER(KEEPFILTERS(VALUES('Markets'[Country])),
                         OR(NOT(ISBLANK('Measures'[Sales])), NOT(ISBLANK('Measures'[Unit Sales]))))),
                     "S", 'Measures'[Sales], "U", 'Measures'[Unit Sales]), 'Markets'[Country], 1)
@@ -408,7 +408,7 @@ class MdxGeneratorTest {
 
     @Test
     void generateOfGenerateGoingDeeperInAHierarchyIsASlicer() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(ROW("S", 'Measures'[Sales], "U", 'Measures'[Unit Sales]),
                     KEEPFILTERS(GENERATE(KEEPFILTERS(GENERATE(KEEPFILTERS(VALUES('Product'[Category])),
                             VALUES('Date'[Year]))),
@@ -426,14 +426,14 @@ class MdxGeneratorTest {
 
     @Test
     void generateGoingDeeperInAHierarchyReadsTheOuterColumnFromTheAncestor() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE GENERATE(VALUES('Date'[Year]), "
                         + "SUMMARIZECOLUMNS('Product'[Category], 'Product'[Subcategory], \"S\", [Sales]))")
                 .parseDaxStatement());
         // not deeper: only other hierarchies of the outer table are its own
         assertThat(plan.evaluates().get(0).table().columns()).extracting(c -> c.name())
                 .containsExactly("Date[Year]", "Product[Category]", "Product[Subcategory]", "[S]");
-        plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE GENERATE(VALUES('Product'[Category]), "
                         + "SUMMARIZECOLUMNS('Product'[Subcategory], 'Date'[Year], \"S\", [Sales]))")
                 .parseDaxStatement());
@@ -452,7 +452,7 @@ class MdxGeneratorTest {
                 List.of(new ModelTable("Product", List.of(CATEGORY, SUBCATEGORY, product)),
                         new ModelTable("Date", List.of(YEAR))),
                 List.of(SALES));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(ROW("S", 'Measures'[Sales]),
                     KEEPFILTERS(GENERATE(
                         KEEPFILTERS(GENERATE(
@@ -489,7 +489,7 @@ class MdxGeneratorTest {
                 List.of(new ModelTable("Time", List.of(time("Year", 1), time("Quarter", 2), time("Month", 3))),
                         new ModelTable("Store Type", List.of(storeType))),
                 List.of(sales, cost, lastPeriod));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(ROW("P", 'Measures'[Profit last Period]),
                     KEEPFILTERS(GENERATE(KEEPFILTERS(GENERATE(KEEPFILTERS(GENERATE(
                                 KEEPFILTERS(VALUES('Time'[Time.Time.Year])), VALUES('Time'[Time.Time.Quarter]))),
@@ -521,7 +521,7 @@ class MdxGeneratorTest {
         ModelMeasure sales = new ModelMeasure("FactInternetSales", "[Measures].[FactInternetSales]");
         TabularModel model = new TabularModel("[C]", List.of(new ModelTable("DimCustomer",
                 List.of(birthDate, addressLine1, addressLine2, commuteDistance))), List.of(sales));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(ROW("S", 'Measures'[FactInternetSales]),
                     KEEPFILTERS(GENERATE(
                         KEEPFILTERS(GENERATE(
@@ -544,7 +544,7 @@ class MdxGeneratorTest {
 
     @Test
     void generateOfAShallowerLevelReadsItFromTheAncestor() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider()
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX
                 .newParser("EVALUATE GENERATE(VALUES('Product'[Subcategory]), "
                         + "FILTER(VALUES('Product'[Category]), 'Product'[Category] = \"Bikes\" || [Sales] > 1))")
                 .parseDaxStatement());
@@ -583,7 +583,7 @@ class MdxGeneratorTest {
     }
 
     private static QueryPlan bindCustomers(TabularModel model, String dax) throws Exception {
-        return new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser(dax).parseDaxStatement());
+        return new Binder(model, Map.of()).bind(Parsers.DAX.newParser(dax).parseDaxStatement());
     }
 
     @Test
@@ -736,7 +736,7 @@ class MdxGeneratorTest {
                     List.of(new ModelMeasure("Klassen", "[Measures].[Klassen]", stored),
                             new ModelMeasure("Schulen", "[Measures].[Schulen]", stored)));
             QueryPlan plan = new Binder(model, Map.of())
-                    .bind(new CCCDaxParserProvider().newParser(dax).parseDaxStatement());
+                    .bind(Parsers.DAX.newParser(dax).parseDaxStatement());
             String schools = stored
                     ? "NonEmpty([Schulen].[Ganztag].[Schule].Members, {[Measures].[Klassen], [Measures].[Schulen]})"
                     : "[Schulen].[Ganztag].[Schule].Members";
@@ -949,7 +949,7 @@ class MdxGeneratorTest {
 
     @Test
     void calculatedMeasuresFilteredDeeperThanTheGroupsAreComputedOverCalculatedMembersOfThem() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, CALCULATETABLE(ADDCOLUMNS(KEEPFILTERS(FILTER(KEEPFILTERS(VALUES('Product'[Category])),
                         NOT(ISBLANK('Measures'[Sales Amount])))), "S", 'Measures'[Sales Amount]),
                     KEEPFILTERS(FILTER(KEEPFILTERS(VALUES('Product'[Subcategory])), 'Product'[Subcategory] = "Road"))),
@@ -974,7 +974,7 @@ class MdxGeneratorTest {
 
     @Test
     void filterByMeasuresWithinOneOnTheTextOfItsColumnKeepsTheValuesOfBoth() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE CALCULATETABLE(CALCULATETABLE(ROW("S", 'Measures'[Sales Amount]),
                         KEEPFILTERS(FILTER(KEEPFILTERS(VALUES('Product'[Subcategory])),
                             OR(NOT(ISBLANK('Measures'[Sales Amount])), NOT(ISBLANK('Measures'[Unit Sales])))))),
@@ -1220,7 +1220,7 @@ class MdxGeneratorTest {
         TabularModel model = new TabularModel("[C]", List.of(new ModelTable("Store", List.of(storeName,
                 storeProperty(storeName, "Frozen Sqft", DaxType.INTEGER), storeProperty(storeName, "Store Type", DaxType.STRING),
                 storeProperty(storeName, "Street address", DaxType.STRING)))), List.of(sqft));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, ADDCOLUMNS(KEEPFILTERS(GENERATE(KEEPFILTERS(GENERATE(
                         KEEPFILTERS(VALUES('Store'[Store.Store.Store Name.Frozen Sqft])),
                         VALUES('Store'[Store.Store.Store Name.Store Type]))),
@@ -1248,7 +1248,7 @@ class MdxGeneratorTest {
                 + "NOT IsEmpty([Measures].[Store Sqft])) ON ROWS FROM [C]");
 
         // a top of each outer row: the first groups of each value of the outer one
-        TopN top = (TopN) new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        TopN top = (TopN) new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE GENERATE(VALUES('Store'[Store.Store.Store Name.Frozen Sqft]),
                     TOPN(1, SUMMARIZECOLUMNS('Store'[Store.Store.Store Name.Store Type], "S", [Store Sqft]), [S]))
                 """).parseDaxStatement()).evaluates().get(0).table();
@@ -1265,7 +1265,7 @@ class MdxGeneratorTest {
         ModelMeasure sqft = new ModelMeasure("Store Sqft", "[Measures].[Store Sqft]", true);
         TabularModel model = new TabularModel("[C]", List.of(new ModelTable("Store", List.of(country, state))),
                 List.of(sqft));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, SUMMARIZE(KEEPFILTERS(GENERATE(
                         KEEPFILTERS(VALUES('Store'[Store.Store.Store Country])),
                         FILTER(KEEPFILTERS(VALUES('Store'[Store.Store.Store State])),
@@ -1283,7 +1283,7 @@ class MdxGeneratorTest {
         // the measures computed for them
         TabularModel calculated = new TabularModel("[C]", List.of(new ModelTable("Store", List.of(country, state))),
                 List.of(sqft, new ModelMeasure("Growth", "[Measures].[Growth]")));
-        plan = new Binder(calculated, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        plan = new Binder(calculated, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, SUMMARIZE(KEEPFILTERS(GENERATE(
                         KEEPFILTERS(VALUES('Store'[Store.Store.Store Country])),
                         FILTER(KEEPFILTERS(VALUES('Store'[Store.Store.Store State])),
@@ -1297,7 +1297,7 @@ class MdxGeneratorTest {
                         + "Exists([Store].[Store].[Store Country].Members, Generate([Store].[Store].[Store Country].Members, "
                         + "Filter(Descendants([Store].[Store].CurrentMember, [Store].[Store].[Store State]), "
                         + "NOT IsEmpty([Measures].[Store Sqft]) OR NOT IsEmpty([Measures].[Growth])))) ON ROWS FROM [C]");
-        assertThatThrownBy(() -> new Binder(calculated, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        assertThatThrownBy(() -> new Binder(calculated, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE SUMMARIZE(GENERATE(VALUES('Store'[Store.Store.Store Country]),
                         FILTER(VALUES('Store'[Store.Store.Store State]), NOT(ISBLANK([Growth])))),
                     "G", [Growth])""").parseDaxStatement()))
@@ -1315,7 +1315,7 @@ class MdxGeneratorTest {
         ModelMeasure sqft = new ModelMeasure("Store Sqft", "[Measures].[Store Sqft]", true);
         TabularModel model = new TabularModel("[C]", List.of(new ModelTable("Store", List.of(country, state, city))),
                 List.of(sqft));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, CALCULATETABLE(SUMMARIZE(KEEPFILTERS(GENERATE(KEEPFILTERS(GENERATE(
                         KEEPFILTERS(VALUES('Store'[Store.Store.Store Country])), VALUES('Store'[Store.Store.Store State]))),
                         FILTER(KEEPFILTERS(VALUES('Store'[Store.Store.Store City])), NOT(ISBLANK('Measures'[Store Sqft]))))),
@@ -1340,7 +1340,7 @@ class MdxGeneratorTest {
 
     @Test
     void severalFilterTablesOnAHierarchyNotGroupedByAreTheirIntersectionInTheSlicer() throws Exception {
-        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(new CCCDaxParserProvider().newParser(
+        QueryPlan plan = new Binder(TestModel.model(), Map.of()).bind(Parsers.DAX.newParser(
                 "EVALUATE SUMMARIZECOLUMNS('Product'[Category], FILTER(VALUES('Markets'[Country]), [Sales] > 1), "
                         + "FILTER(VALUES('Markets'[Country]), [Sales] < 9), \"S\", [Sales Amount])")
                 .parseDaxStatement());
@@ -1451,7 +1451,7 @@ class MdxGeneratorTest {
                 "[Store].[Store].[Store Name]", 4, DaxType.INTEGER, Optional.of("Meat Sqft"));
         TabularModel model = new TabularModel("[Store]", List.of(new ModelTable("Store", List.of(store, meat))),
                 List.of(new ModelMeasure("Store Sqft", "[Measures].[Store Sqft]")));
-        QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser("""
+        QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser("""
                 EVALUATE TOPN(501, ADDCOLUMNS(KEEPFILTERS(FILTER(
                         KEEPFILTERS(VALUES('Store'[Store.Store.Store Name.Meat Sqft])),
                         NOT(ISBLANK('Measures'[Store Sqft])))), "S", 'Measures'[Store Sqft]),
@@ -1483,7 +1483,7 @@ class MdxGeneratorTest {
                 { "'Store'[Store.Store.Store Name.Frozen Sqft] = 4016", frozenSqft + " = 4016" },
                 { "'Store'[Store.Store.Store Name.Frozen Sqft] IN {4016, 5000}",
                         "(" + frozenSqft + " = 4016 OR " + frozenSqft + " = 5000)" } }) {
-            QueryPlan plan = new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser(
+            QueryPlan plan = new Binder(model, Map.of()).bind(Parsers.DAX.newParser(
                     "EVALUATE CALCULATETABLE(ROW(\"S\", 'Measures'[Store Cost]), KEEPFILTERS(FILTER("
                             + "KEEPFILTERS(VALUES('Store'[Store.Store.Store Name.Frozen Sqft])), " + filter[0] + ")))")
                     .parseDaxStatement());
@@ -1492,7 +1492,7 @@ class MdxGeneratorTest {
                             + "[Store].[Store].[Store Name].Members, " + filter[1] + ")");
         }
         // a name is text: compared with a number it is not computed by the cube
-        assertThatThrownBy(() -> new Binder(model, Map.of()).bind(new CCCDaxParserProvider().newParser(
+        assertThatThrownBy(() -> new Binder(model, Map.of()).bind(Parsers.DAX.newParser(
                 "EVALUATE CALCULATETABLE(ROW(\"S\", 'Measures'[Store Cost]), KEEPFILTERS(FILTER("
                         + "KEEPFILTERS(VALUES('Store'[Store.Store.Store Name])), "
                         + "'Store'[Store.Store.Store Name] = 4016)))").parseDaxStatement()))

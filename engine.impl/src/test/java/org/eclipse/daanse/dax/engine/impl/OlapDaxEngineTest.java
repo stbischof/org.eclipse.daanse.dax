@@ -43,7 +43,6 @@ import org.eclipse.daanse.dax.engine.api.DaxResult;
 import org.eclipse.daanse.dax.engine.api.DaxSemanticException;
 import org.eclipse.daanse.dax.engine.api.DaxSyntaxException;
 import org.eclipse.daanse.dax.engine.api.DaxTable;
-import org.eclipse.daanse.dax.parser.ccc.CCCDaxParserProvider;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -60,7 +59,7 @@ import org.junit.jupiter.api.Test;
 
 class OlapDaxEngineTest {
 
-    private final OlapDaxEngine engine = new OlapDaxEngine(new CCCDaxParserProvider());
+    private final OlapDaxEngine engine = new OlapDaxEngine(Parsers.DAX);
     private final Connection connection = mock(Connection.class);
     private final CatalogReader reader = mock(CatalogReader.class);
     private final Cube cube = mock(Cube.class);

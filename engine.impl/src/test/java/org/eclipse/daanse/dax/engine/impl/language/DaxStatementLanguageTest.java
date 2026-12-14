@@ -24,11 +24,11 @@ import java.sql.SQLTimeoutException;
 import java.util.List;
 import java.util.Map;
 
+import org.eclipse.daanse.dax.engine.impl.Parsers;
 import org.eclipse.daanse.dax.engine.api.DaxCancelledException;
 import org.eclipse.daanse.dax.engine.api.DaxExecutionException;
 import org.eclipse.daanse.dax.engine.api.DaxSemanticException;
 import org.eclipse.daanse.dax.engine.api.DaxSyntaxException;
-import org.eclipse.daanse.dax.parser.ccc.CCCDaxParserProvider;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 
 class DaxStatementLanguageTest {
 
-    private final DaxStatementLanguage language = new DaxStatementLanguage(new CCCDaxParserProvider());
+    private final DaxStatementLanguage language = new DaxStatementLanguage(Parsers.DAX);
 
     @AfterEach
     void deactivate() {

@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.eclipse.daanse.dax.engine.impl.Parsers;
 import org.eclipse.daanse.dax.engine.api.DaxColumn;
 import org.eclipse.daanse.dax.engine.api.DaxSemanticException;
 import org.eclipse.daanse.dax.engine.api.DaxType;
@@ -42,7 +43,6 @@ import org.eclipse.daanse.dax.engine.impl.plan.ScalarPlan.MeasureValue;
 import org.eclipse.daanse.dax.engine.impl.plan.ScalarPlan.Not;
 import org.eclipse.daanse.dax.model.api.expression.BooleanExpression.BooleanOperator;
 import org.eclipse.daanse.dax.model.api.expression.LogicalExpression.LogicalOperator;
-import org.eclipse.daanse.dax.parser.ccc.CCCDaxParserProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -55,7 +55,7 @@ class BinderTest {
 
     private static QueryPlan bind(String dax, Map<String, Object> parameters) throws Exception {
         return new Binder(TestModel.model(), parameters)
-                .bind(new CCCDaxParserProvider().newParser(dax).parseDaxStatement());
+                .bind(Parsers.DAX.newParser(dax).parseDaxStatement());
     }
 
     private static TablePlan single(String dax) throws Exception {
