@@ -50,7 +50,6 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
 
     private final Connection connection;
     private final Optional<String> cube;
-    private final Optional<String> view;
     private final DaxParserProvider parsers;
     private final ScheduledExecutorService timeouts;
 
@@ -60,11 +59,10 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
     private volatile QueryControl control;
     private volatile boolean closed;
 
-    DaxQueryStatementImpl(Connection connection, Optional<String> cube, Optional<String> view,
-            DaxParserProvider parsers, ScheduledExecutorService timeouts) {
+    DaxQueryStatementImpl(Connection connection, Optional<String> cube, DaxParserProvider parsers,
+            ScheduledExecutorService timeouts) {
         this.connection = Objects.requireNonNull(connection, "connection");
         this.cube = cube;
-        this.view = view;
         this.parsers = parsers;
         this.timeouts = timeouts;
     }
@@ -154,10 +152,10 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
         return line > lastLine || line == lastLine && column > lastColumn;
     }
 
-    /** @return the view the caller's connection chooses, the dimensions' by default */
+    /** @return the view the context of the connection is set to, the dimensions' by default */
     private TableView view() throws DaxSemanticException {
         try {
-            return TableView.of(view.orElse(null));
+            return connection.getContext().getConfig().tableView();
         } catch (IllegalArgumentException e) {
             throw new DaxSemanticException(e.getMessage());
         }

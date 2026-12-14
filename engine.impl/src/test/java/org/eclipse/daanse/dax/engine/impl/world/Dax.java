@@ -35,7 +35,7 @@ final class Dax {
         return ask(connection, Map.of(), dax);
     }
 
-    /** @param properties the properties of the caller's connection, as {@code TableView} */
+    /** @param properties the properties of the caller's request, as {@code Cube} */
     Answer ask(Connection connection, Map<String, String> properties, String dax) throws Exception {
         try (OlapDaxEngine engine = new OlapDaxEngine(Parsers.DAX);
                 DaxQueryStatement statement = engine.createStatement(connection, properties);

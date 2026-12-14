@@ -15,7 +15,6 @@ package org.eclipse.daanse.dax.engine.impl.world;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import java.util.Map;
 
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
@@ -29,12 +28,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * In the view of member classes a table reads, beside the name of the member it refers to, what tells that member
- * apart, which its relationship leads to: a Lichtenau lies in Mittelsachsen, another in the district of Ansbach.
+ * In the view of member classes, the setting of the world's context, a table reads, beside the name of the member
+ * it refers to, what tells that member apart, which its relationship leads to: a Lichtenau lies in Mittelsachsen,
+ * another in the district of Ansbach.
  */
 class AReferenceReadsWhatIdentifiesTheMemberTest {
-
-    private static final Map<String, String> CLASSES = Map.of("TableView", "Classes");
 
     private static final TableDef BAKERIES = new TableDef("bakery", null, TableDef.Kind.TABLE, null);
 
@@ -55,7 +53,7 @@ class AReferenceReadsWhatIdentifiesTheMemberTest {
                         MemberSpec.of(21, "Backhaus an der Rezat"));
                 store.fact("Loaves").at("Bakery", "Mittelsachsen", 1, 11).value("Loaves", 300).add();
                 store.fact("Loaves").at("Bakery", "Ansbach", 2, 21).value("Loaves", 120).add();
-            });
+            }).config("tableView", "Classes");
 
     private static PhysicalColumnDef column(String name, ValueKind type) {
         return new PhysicalColumnDef(name, BAKERIES, type, null, null, true);
@@ -74,7 +72,7 @@ class AReferenceReadsWhatIdentifiesTheMemberTest {
 
     @Test
     void aBakeryReadsTheNumberOfItsTown() throws Exception {
-        Dax.Answer bakeries = dax.ask(BREAD.connection(), CLASSES, "EVALUATE 'Bakery' ORDER BY 'Bakery'[Key0]");
+        Dax.Answer bakeries = dax.ask(BREAD.connection(), "EVALUATE 'Bakery' ORDER BY 'Bakery'[Key0]");
         assertThat(bakeries.columns()).containsExactly("Bakery[Key0]", "Bakery[Bakery]", "Bakery[Town]",
                 "Bakery[Town.Key0]");
         assertThat(bakeries.rows()).extracting(AReferenceReadsWhatIdentifiesTheMemberTest::numbers).containsExactly(
@@ -84,7 +82,7 @@ class AReferenceReadsWhatIdentifiesTheMemberTest {
 
     @Test
     void theTownsOfOneNameAreTwoRowsOfTheirClass() throws Exception {
-        assertThat(dax.ask(BREAD.connection(), CLASSES,
+        assertThat(dax.ask(BREAD.connection(),
                 "EVALUATE 'Town' ORDER BY 'Town'[Key0]").rows())
                 .extracting(AReferenceReadsWhatIdentifiesTheMemberTest::numbers)
                 .containsExactly(List.of(1L, "Lichtenau", "Mittelsachsen"), List.of(2L, "Lichtenau", "Ansbach"));

@@ -24,36 +24,39 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The cube asked as a table per member class, the connection property {@code TableView=Classes}: the punts of the
- * Spreewald and the boats of the Lusatian lakes, each class of each use of a dimension a table of its members.
+ * The cube asked as a table per member class, a context set to {@code tableView=Classes}: the punts of the Spreewald
+ * and the boats of the Lusatian lakes, each class of each use of a dimension a table of its members.
  */
 class TheCubeAsClassTablesTest {
 
-    private static final Map<String, String> CLASSES = Map.of("TableView", "Classes");
-
     private static final World SPREEWALD = TheCubeAsTablesTest.spreewald();
 
-    private static final World LAKES = EveryNameDaxBindsIsANameOfTheCsdlTest.lakes();
+    private static final World SPREEWALD_BY_CLASSES = TheCubeAsTablesTest.spreewald().config("tableView", "Classes");
+
+    private static final World LAKES_BY_CLASSES = EveryNameDaxBindsIsANameOfTheCsdlTest.lakes().config("tableView",
+            "Classes");
 
     private final Dax dax = new Dax();
 
     @AfterAll
     static void close() {
         SPREEWALD.close();
-        LAKES.close();
+        SPREEWALD_BY_CLASSES.close();
+        LAKES_BY_CLASSES.close();
     }
 
     private Dax.Answer byClasses(World world, String query) throws Exception {
-        return dax.ask(world.connection(), CLASSES, query);
+        return dax.ask(world.connection(), query);
     }
 
     @Test
     void aClassTableHasARowForEachOfItsMembersAndNamesWhatEachRefersTo() throws Exception {
-        Dax.Answer villages = byClasses(SPREEWALD, "EVALUATE 'Village (Boarding)' ORDER BY 'Village (Boarding)'[Village]");
+        Dax.Answer villages = byClasses(SPREEWALD_BY_CLASSES,
+                "EVALUATE 'Village (Boarding)' ORDER BY 'Village (Boarding)'[Village]");
         assertThat(villages.columns()).containsExactly("Village (Boarding)[Village]");
         assertThat(villages.rows()).containsExactly(List.of("Burg"), List.of("Lübbenau"));
 
-        Dax.Answer harbours = byClasses(SPREEWALD,
+        Dax.Answer harbours = byClasses(SPREEWALD_BY_CLASSES,
                 "EVALUATE 'Harbour (Landing)' ORDER BY 'Harbour (Landing)'[Key0]");
         assertThat(harbours.columns()).containsExactly("Harbour (Landing)[Key0]", "Harbour (Landing)[Harbour]",
                 "Harbour (Landing)[Village]");
@@ -67,7 +70,7 @@ class TheCubeAsClassTablesTest {
                 EVALUATE SUMMARIZECOLUMNS('Boarding'[Village], 'Landing'[Harbour], "Passengers", [Passengers])
                 ORDER BY 'Boarding'[Village], 'Landing'[Harbour]
                 """).rows();
-        List<List<Object>> byClasses = byClasses(SPREEWALD, """
+        List<List<Object>> byClasses = byClasses(SPREEWALD_BY_CLASSES, """
                 EVALUATE SUMMARIZECOLUMNS('Village (Boarding)'[Village], 'Harbour (Landing)'[Harbour],
                     "Passengers", [Passengers])
                 ORDER BY 'Village (Boarding)'[Village], 'Harbour (Landing)'[Harbour]
@@ -84,7 +87,7 @@ class TheCubeAsClassTablesTest {
                     "berths", SUM('Boarding'[Harbour.Value]))
                 """).rows()).containsExactly(List.of(3L, 3L, 83L));
         // a class's rows are its members, each once
-        assertThat(byClasses(SPREEWALD, """
+        assertThat(byClasses(SPREEWALD_BY_CLASSES, """
                 EVALUATE ROW("villages", COUNTA('Village (Boarding)'[Village]),
                     "rows", COUNTROWS('Village (Boarding)'), "berths", SUM('Harbour (Boarding)'[Value]))
                 """).rows()).containsExactly(List.of(2L, 2L, 83L));
@@ -92,14 +95,14 @@ class TheCubeAsClassTablesTest {
 
     @Test
     void theLusatianLakesByTheirClasses() throws Exception {
-        assertThat(byClasses(LAKES, """
+        assertThat(byClasses(LAKES_BY_CLASSES, """
                 EVALUATE SUMMARIZECOLUMNS('Lake (Finish)'[Lake], 'Month'[Month], "Boats", [Boats])
                 """).rows()).containsExactly(List.of("Bärwalder See", "Jul", 7.0));
-        assertThat(byClasses(LAKES, """
+        assertThat(byClasses(LAKES_BY_CLASSES, """
                 EVALUATE ROW("berths", SUM('Pier (Finish)'[Berths]), "piers", COUNTROWS('Pier (Finish)'),
                     "lakes", COUNTROWS('Lake (Finish)'))
                 """).rows()).containsExactly(List.of(20L, 2L, 2L));
-        assertThat(byClasses(LAKES, "EVALUATE 'Pier (Finish)' ORDER BY 'Pier (Finish)'[Key0]").rows())
+        assertThat(byClasses(LAKES_BY_CLASSES, "EVALUATE 'Pier (Finish)' ORDER BY 'Pier (Finish)'[Key0]").rows())
                 .containsExactly(List.of(101L, "Großkoschen", "Senftenberger See"),
                         List.of(201L, "Uhyst", "Bärwalder See"));
     }
@@ -107,7 +110,7 @@ class TheCubeAsClassTablesTest {
     @Test
     void theViewsAreNeverMixed() {
         assertThatExceptionOfType(DaxSemanticException.class)
-                .isThrownBy(() -> byClasses(SPREEWALD, "EVALUATE 'Boarding'"))
+                .isThrownBy(() -> byClasses(SPREEWALD_BY_CLASSES, "EVALUATE 'Boarding'"))
                 .withMessageContaining("'Boarding' does not exist");
         assertThatExceptionOfType(DaxSemanticException.class)
                 .isThrownBy(() -> dax.ask(SPREEWALD.connection(), "EVALUATE 'Village (Boarding)'"))
@@ -115,9 +118,10 @@ class TheCubeAsClassTablesTest {
     }
 
     @Test
-    void aViewOfAnotherNameIsRefused() {
+    void aPropertyOfTheStatementChoosesNoView() {
         assertThatExceptionOfType(DaxSemanticException.class)
-                .isThrownBy(() -> dax.ask(SPREEWALD.connection(), Map.of("TableView", "Cubes"), "EVALUATE {1}"))
-                .withMessageContaining("Dimensions").withMessageContaining("Classes");
+                .isThrownBy(() -> dax.ask(SPREEWALD.connection(), Map.of("TableView", "Classes"),
+                        "EVALUATE 'Village (Boarding)'"))
+                .withMessageContaining("does not exist");
     }
 }

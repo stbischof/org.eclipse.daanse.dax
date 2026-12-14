@@ -35,6 +35,15 @@ public final class OlapMocks {
     private OlapMocks() {
     }
 
+    /** Puts the connection in a context set to the default view, the dimensions' tables. */
+    public static void inADefaultContext(org.eclipse.daanse.olap.api.connection.Connection connection) {
+        org.eclipse.daanse.olap.api.Context<?> context = mock(org.eclipse.daanse.olap.api.Context.class);
+        org.eclipse.daanse.olap.api.ContextConfig config = mock(org.eclipse.daanse.olap.api.ContextConfig.class);
+        when(config.tableView()).thenReturn(org.eclipse.daanse.olap.api.tabular.TableView.DIMENSION_TABLES);
+        when(context.getConfig()).thenReturn(config);
+        org.mockito.Mockito.doReturn(context).when(connection).getContext();
+    }
+
     public static Dimension dimension(String name, boolean measures) {
         Dimension dimension = mock(Dimension.class);
         when(dimension.getName()).thenReturn(name);

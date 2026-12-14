@@ -48,6 +48,7 @@ class DaxStatementLanguageTest {
         Connection connection = mock(Connection.class);
         CatalogReader reader = mock(CatalogReader.class);
         when(connection.getCatalogReader()).thenReturn(reader);
+        org.eclipse.daanse.dax.engine.impl.OlapMocks.inADefaultContext(connection);
         List<Cube> cubes = new java.util.ArrayList<>();
         for (String name : cubeNames) {
             Cube cube = mock(Cube.class);

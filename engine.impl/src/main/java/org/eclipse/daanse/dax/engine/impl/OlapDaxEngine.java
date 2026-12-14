@@ -20,7 +20,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import org.eclipse.daanse.dax.engine.api.DaxQueryStatement;
 import org.eclipse.daanse.dax.parser.api.DaxParserProvider;
 import org.eclipse.daanse.olap.api.connection.Connection;
-import org.eclipse.daanse.olap.api.tabular.TableView;
 
 /**
  * The DAX engine for OLAP connections. It answers a DAX query on the tabular
@@ -35,9 +34,6 @@ public final class OlapDaxEngine implements AutoCloseable {
 
     /** The property naming the cube to query, as the XMLA property {@code Cube} does. */
     public static final String CUBE = "Cube";
-
-    /** The property choosing how the cube is shown as tables, {@code Dimensions} or {@code Classes}. */
-    public static final String TABLE_VIEW = TableView.PROPERTY;
 
     private final DaxParserProvider parsers;
     private final ScheduledExecutorService timeouts;
@@ -66,12 +62,12 @@ public final class OlapDaxEngine implements AutoCloseable {
      * @param connection the connection; it must stay open while the statement
      *                   is used
      * @param properties properties of the caller's request by name ignoring
-     *                   case; those other than {@value #CUBE} and {@value #TABLE_VIEW} are ignored
+     *                   case; those other than {@value #CUBE} are ignored; the view of the cube is the
+     *                   setting of the connection's context
      * @return a new statement; the caller closes it
      */
     public DaxQueryStatement createStatement(Connection connection, Map<String, String> properties) {
-        return new DaxQueryStatementImpl(connection, property(properties, CUBE), property(properties, TABLE_VIEW),
-                parsers, timeouts);
+        return new DaxQueryStatementImpl(connection, property(properties, CUBE), parsers, timeouts);
     }
 
     private static Optional<String> property(Map<String, String> properties, String name) {
