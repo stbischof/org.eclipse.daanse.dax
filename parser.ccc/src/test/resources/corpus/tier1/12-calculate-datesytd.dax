@@ -1,0 +1,3 @@
+DEFINE
+    MEASURE 'Sales'[YTD] = CALCULATE([Total], DATESYTD('Date'[Date]))
+EVALUATE SUMMARIZECOLUMNS('Date'[Year], "YTD", [YTD])

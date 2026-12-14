@@ -1,0 +1,3 @@
+DEFINE
+    MEASURE 'Sales'[Total] = SUM('Sales'[Amount])
+EVALUATE SUMMARIZECOLUMNS('Product'[Line], "Total", [Total])

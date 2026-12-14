@@ -1,0 +1,1 @@
+EVALUATE FILTER('Sales', 'Sales'[Amount] > 100 && 'Sales'[Region] <> "North")

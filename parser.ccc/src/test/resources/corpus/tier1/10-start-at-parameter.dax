@@ -1,0 +1,3 @@
+EVALUATE 'Sales'
+ORDER BY 'Sales'[Year]
+START AT @StartYear

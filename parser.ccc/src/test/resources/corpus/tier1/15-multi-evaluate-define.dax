@@ -1,0 +1,4 @@
+DEFINE
+    MEASURE 'Sales'[X] = [Total] + 1
+EVALUATE SUMMARIZECOLUMNS('Product'[Line], "X", [X])
+EVALUATE SUMMARIZECOLUMNS('Markets'[Country], "X", [X])
