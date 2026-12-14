@@ -237,6 +237,6 @@ class FormattedUnparserTest {
                     'Sales'
                 ORDER BY [Year] DESC,
                     [Region] ASC
-                START AT (2024, "EU")""");
+                START AT 2024, "EU\"""");
     }
 }

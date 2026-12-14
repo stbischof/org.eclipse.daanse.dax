@@ -290,17 +290,16 @@ public abstract class AbstractUnParser implements UnParser {
     }
 
     /**
-     * Renders the {@code START AT} clause. The parser requires a parenthesized
-     * list for more than one value; a single value is written bare unless it
-     * starts with a parenthesis itself, which the parser would mistake for
-     * the list form.
+     * Renders the {@code START AT} clause as DAX writes it, its values a bare
+     * comma-separated list; in parentheses only where the first value starts
+     * with a parenthesis itself, which the parser would take for the list form.
      */
     protected void appendStartAt(StringBuilder sb, List<DaxExpression> values) {
         beforeStartAtClause(sb, values);
         sb.append("START AT ");
         StringBuilder rendered = new StringBuilder();
         appendExpressionList(rendered, values, "start at value");
-        if (values.size() == 1 && rendered.charAt(0) != '(') {
+        if (rendered.charAt(0) != '(') {
             sb.append(rendered);
         } else {
             sb.append('(').append(rendered).append(')');

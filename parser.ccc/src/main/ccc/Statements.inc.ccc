@@ -236,20 +236,15 @@ StartAtValuesLA#scan :
 // BY, so it is nested inside that same optional block, e.g.
 // EVALUATE 'Product' ORDER BY 'Product'[ProductKey] ASC START AT 50.
 //
-// A single START AT value may be bare, like that; more than one must be
-// parenthesized, e.g. START AT ("Bikes", 50) - same as RowConstructor's own
-// bare-single-value/parenthesized-multi-value split. Either way, sorting can
-// be by several columns, so START AT must supply exactly one value per
-// ORDER BY column to unambiguously pin down a starting position - fewer
-// values leaves later columns undetermined, and DAX does not define what to
-// do with leftover ones either, so both directions are rejected (not just
-// "too few"). orderByCount/startAtCount are plain local counters, not
-// queried from any node - the two lists are only ever compared once, right
-// here, so a real accessor for "how many" would exist solely for this
-// check. startAtCount is declared once, before the SCAN choice, and only
-// ever assigned (never redeclared) inside either branch, since a variable
-// declared inside one branch of a congocc choice does not stay in scope
-// past it.
+// START AT takes its values as DAX writes them, a comma-separated list, e.g.
+// ORDER BY 'Sales'[Year], 'Sales'[Region] START AT 2024, "West"; one value per
+// ORDER BY column at most, and fewer are allowed: the columns after the last
+// value start at their beginning. The list may also stand in parentheses,
+// e.g. START AT ("Bikes", 50), which a value that itself starts with a
+// parenthesis needs. orderByCount/startAtCount are plain local counters, only
+// compared once, right here; startAtCount is declared once, before the SCAN
+// choice, and only assigned inside either branch, since a variable declared
+// inside one branch of a congocc choice does not stay in scope past it.
 EvaluateStatement#EvaluateStatement :
   < EVALUATE >
   Expression
@@ -268,11 +263,12 @@ EvaluateStatement#EvaluateStatement :
            < RPAREN >
            |
            Expression { startAtCount = 1; }
+           ( < COMMA > Expression { startAtCount++; } )*
         )
         {
-           if (startAtCount != orderByCount) {
-              throw new IllegalStateException("START AT must supply exactly one value per ORDER BY column ("
-                    + orderByCount + " expected, " + startAtCount + " given)");
+           if (startAtCount > orderByCount) {
+              throw new IllegalStateException("START AT takes at most one value per ORDER BY column ("
+                    + orderByCount + " columns, " + startAtCount + " values)");
            }
         }
      ]

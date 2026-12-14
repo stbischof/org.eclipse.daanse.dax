@@ -172,8 +172,8 @@ class SimpleUnparserTest {
 
         String result = unparser.unparseDaxStatement(stmt);
 
-        // the parser requires the parenthesized list form for several values
-        assertThat(result).isEqualTo("EVALUATE 'Sales' ORDER BY [Year] DESC, [Region] ASC START AT (2024, @Region)");
+        // several values as DAX writes them, a bare list
+        assertThat(result).isEqualTo("EVALUATE 'Sales' ORDER BY [Year] DESC, [Region] ASC START AT 2024, @Region");
     }
 
     @Test
