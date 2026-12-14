@@ -14,16 +14,16 @@
 # Instructions for the test fragment (bnd-maven-plugin, test-jar goal).
 # Same content as the inherited defaults of the parent pom, plus:
 #
-# The round-trip test (RoundTripTest) drives the CCC parser and compares models
-# through the SimpleUnparser. Both live in packages their bundles do not export,
-# so the references must not become Import-Packages of this fragment - they
-# would be unresolvable.
-# RoundTripTest is a plain surefire test and is never loaded inside the OSGi
-# framework (only classes in *.integration.* are Test-Cases), therefore dropping
-# these packages from the fragment imports is safe.
+# The round-trip test (RoundTripTest) compares models through the
+# SimpleUnparser, whose package its bundle does not export, so the reference
+# must not become an Import-Package of this fragment - it would be
+# unresolvable. RoundTripTest is a plain surefire test and is never loaded
+# inside the OSGi framework (only classes in *.integration.* are Test-Cases),
+# therefore dropping that package from the fragment imports is safe. The parser
+# it finds through the service loader by its exported api.
 
 Test-Cases: ${classes;HIERARCHY_INDIRECTLY_ANNOTATED;org.junit.platform.commons.annotation.Testable;CONCRETE;NAMED;*.integration.*}
-Import-Package: !org.eclipse.daanse.dax.parser.*,!org.eclipse.daanse.dax.unparser.simple,*
+Import-Package: !org.eclipse.daanse.dax.unparser.simple,*
 -fixupmessages: *for this fragment/require bundle cannot be found on the classpath
 -noextraheaders: true
 -noimportjava: true
