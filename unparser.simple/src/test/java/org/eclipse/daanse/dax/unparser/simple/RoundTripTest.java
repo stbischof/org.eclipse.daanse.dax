@@ -105,6 +105,9 @@ class RoundTripTest {
             "DEFINE COLUMN 'Sales'[Category] = IF('Sales'[Amount] > 100, \"High\", \"Low\") EVALUATE 'Sales'", //
             "EVALUATE 'Product' ORDER BY 'Product'[ProductKey] START AT 50", //
             "EVALUATE 'Product' ORDER BY 'Product'[ProductKey] START AT ((1 + 2) * 3)", //
+            "EVALUATE 'Sales' ORDER BY 'Sales'[Year], 'Sales'[Region] START AT 2024, \"West\"", //
+            "EVALUATE 'Sales' ORDER BY 'Sales'[Year], 'Sales'[Region] START AT 2024", //
+            "EVALUATE {'My ''quoted'' Table'[Col]] name]}", //
             "EVALUATE 'A' EVALUATE 'B' ORDER BY 'B'[X] DESC", //
             "EVALUATE VAR x = 1 RETURN ROW(\"Value\", x)", //
             "EVALUATE VAR x = 1 VAR y = x * 2 RETURN ROW(\"Value\", (VAR z = y RETURN z) + 1)", //

@@ -214,12 +214,14 @@ TOKEN :
    < IDENTIFIER : ["a"-"z","A"-"Z","_"] (["a"-"z","A"-"Z","0"-"9","_"])* > #FunctionName
 ;
 
-// A DAX scalar (column) reference in square brackets, e.g. [Status]. No
-// embedded-bracket escaping: column names never contain "]" in this
-// grammar. Always paired with a preceding entity (table) reference to form
-// an Identifier - see EntityReference below.
+// A DAX scalar (column) reference in square brackets, e.g. [Status]; a
+// closing bracket in the name is doubled, e.g. [Col]] name] for "Col] name",
+// as a quote in a table name is. Always paired with a preceding entity
+// (table) reference to form an Identifier - see EntityReference below.
 TOKEN :
-   < COLUMN_REFERENCE : "[" (~["]"])* "]" > #Scalar
+   < #DOUBLED_CLOSING_BRACKET : "]]" >
+   |
+   < COLUMN_REFERENCE : "[" ( <DOUBLED_CLOSING_BRACKET> | ~["]"] )* "]" > #Scalar
 ;
 
 INJECT PARSER_CLASS :
@@ -297,11 +299,12 @@ INJECT PARSER_CLASS :
 
    /**
     * Strips the surrounding square brackets from a DAX
-    * {@link #COLUMN_REFERENCE} token image, e.g. {@code [Status]} to
-    * {@code Status}.
+    * {@link #COLUMN_REFERENCE} token image and un-doubles an embedded closing
+    * bracket, e.g. {@code [Status]} to {@code Status}, {@code [Col]] name]}
+    * to {@code Col] name}.
     */
    public static String stripBrackets(String image) {
-      return image.substring(1, image.length() - 1);
+      return image.substring(1, image.length() - 1).replace("]]", "]");
    }
 
    /**
