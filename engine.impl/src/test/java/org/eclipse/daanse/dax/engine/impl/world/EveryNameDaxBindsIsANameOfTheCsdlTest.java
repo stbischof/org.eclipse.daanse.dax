@@ -28,6 +28,7 @@ import org.eclipse.daanse.dax.engine.impl.model.ModelTable;
 import org.eclipse.daanse.dax.engine.impl.model.TabularModel;
 import org.eclipse.daanse.dax.engine.impl.model.TabularModelBuilder;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.tabular.TableView;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.builder.DimensionBuilder;
 import org.eclipse.daanse.olap.metadata.model.Access;
@@ -60,7 +61,11 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
 
     private static final TableDef PIERS = new TableDef("pier", null, TableDef.Kind.TABLE, null);
 
-    private static final World LAKES = World.of(Olap.catalog("Lusatian Lakes").cube("Boats", c -> c
+    private static final World LAKES = lakes();
+
+    /** A new world of the Lusatian lakes, for the tests that ask it otherwise. */
+    static World lakes() {
+        return World.of(Olap.catalog("Lusatian Lakes").cube("Boats", c -> c
             .dimension("Start", piers(true)).dimension("Finish", piers(false))
             .dimension("Time", d -> d.hierarchy(h -> h.allMember("All Times").level("Year").level("Month")))
             .measureGroup("Rentals", g -> g.dimension("Start").dimension("Finish").dimension("Time").factSet("rentals"))
@@ -81,6 +86,7 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
                         .at("Time", "2026", "Jul").value("Boats", 7).add();
                 store.fact("upkeep").at("Start", "Bärwalder See").at("Time", "2026", "Jul").value("Hours", 3).add();
             });
+    }
 
     private static Consumer<DimensionBuilder> piers(boolean unknown) {
         return d -> {
@@ -107,8 +113,8 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
     }
 
     /** The names DAX binds: {@code 'Table'}, {@code 'Table'[Column]} and {@code [Measure]}. */
-    private static TreeSet<String> daxNames(CatalogReader reader, World world, String cube) {
-        TabularModel model = TabularModelBuilder.build(reader, world.cube(cube));
+    private static TreeSet<String> daxNames(CatalogReader reader, World world, String cube, TableView view) {
+        TabularModel model = TabularModelBuilder.build(reader, world.cube(cube), view);
         TreeSet<String> names = new TreeSet<>();
         for (ModelTable table : model.tables().values()) {
             names.add("'" + table.name() + "'");
@@ -121,9 +127,10 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
     }
 
     /** The names the CSDL writes for DAX: a reference name where it gives one, else the identifier. */
-    private static TreeSet<String> csdlNames(CatalogReader reader, String cube, List<String> rowNumbers) {
-        TSchema schema = new CsdlEmitterImpl().emit(reader,
-                new CsdlRequest(CsdlVersion.V2_0, Optional.of(cube), new LocalePolicy.FromConnection(Locale.US)));
+    private static TreeSet<String> csdlNames(CatalogReader reader, String cube, TableView view,
+            List<String> rowNumbers) {
+        TSchema schema = new CsdlEmitterImpl().emit(reader, new CsdlRequest(CsdlVersion.V2_0, Optional.of(cube),
+                new LocalePolicy.FromConnection(Locale.US), view));
         TreeSet<String> names = new TreeSet<>();
         for (EntitySetType set : schema.getEntityContainer().get(0).getEntitySet()) {
             String table = set.getBiEntitySet() != null && set.getBiEntitySet().getReferenceName() != null
@@ -156,13 +163,22 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
 
     private static Stream<Object[]> askings() {
         return Stream.of(
-                new Object[] { "the Spreewald", SPREEWALD, "Punts", null,
+                new Object[] { "the Spreewald", SPREEWALD, "Punts", null, TableView.DIMENSION_TABLES,
                         List.of("'Boarding'[Harbour.Key0]", "'Landing'[Harbour.Value]", "'Boarding'[Harbour.Punts]",
-                                "[Passengers]") },
-                new Object[] { "the Lusatian lakes", LAKES, "Boats", null,
-                        List.of("'Start'[Pier.Berths]", "[Boats per Hour]", "[Boats.FormatString]") },
-                new Object[] { "the Lusatian lakes as the staff", LAKES, "Boats", "Staff",
-                        List.of("'Finish'[Pier.Berths]", "[Hours]") });
+                                "[Passengers]"), null },
+                new Object[] { "the Lusatian lakes", LAKES, "Boats", null, TableView.DIMENSION_TABLES,
+                        List.of("'Start'[Pier.Berths]", "[Boats per Hour]", "[Boats.FormatString]"), null },
+                new Object[] { "the Lusatian lakes as the staff", LAKES, "Boats", "Staff", TableView.DIMENSION_TABLES,
+                        List.of("'Finish'[Pier.Berths]", "[Hours]"), "'Start'[Pier.Berths]" },
+                new Object[] { "the Spreewald by its classes", SPREEWALD, "Punts", null, TableView.CLASS_TABLES,
+                        List.of("'Harbour (Boarding)'[Key0]", "'Harbour (Landing)'[Value]",
+                                "'Harbour (Boarding)'[Punts]", "'Harbour (Boarding)'[Village]",
+                                "'Village (Landing)'[Village]", "'Month'[Year]", "[Passengers]"), null },
+                new Object[] { "the Lusatian lakes by their classes", LAKES, "Boats", null, TableView.CLASS_TABLES,
+                        List.of("'Pier (Start)'[Berths]", "[Boats per Hour]", "[Boats.FormatString]"), null },
+                new Object[] { "the Lusatian lakes by their classes as the staff", LAKES, "Boats", "Staff",
+                        TableView.CLASS_TABLES, List.of("'Pier (Finish)'[Berths]", "[Hours]"),
+                        "'Pier (Start)'[Berths]" });
     }
 
     @Test
@@ -171,9 +187,10 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
             World world = (World) asking[1];
             String cube = (String) asking[2];
             CatalogReader reader = asking[3] == null ? world.reader() : world.reader((String) asking[3]);
+            TableView view = (TableView) asking[4];
             List<String> rowNumbers = new ArrayList<>();
-            TreeSet<String> dax = daxNames(reader, world, cube);
-            TreeSet<String> csdl = csdlNames(reader, cube, rowNumbers);
+            TreeSet<String> dax = daxNames(reader, world, cube, view);
+            TreeSet<String> csdl = csdlNames(reader, cube, view, rowNumbers);
             // the format companions are measures DAX reads as constants, not in the model's measures
             TreeSet<String> companions = new TreeSet<>(csdl);
             companions.removeIf(name -> !name.endsWith(".FormatString]"));
@@ -181,14 +198,14 @@ class EveryNameDaxBindsIsANameOfTheCsdlTest {
             withCompanions.addAll(companions);
 
             @SuppressWarnings("unchecked")
-            List<String> some = (List<String>) asking[4];
+            List<String> some = (List<String>) asking[5];
             assertThat(csdl).as("some names of %s", asking[0]).containsAll(some);
             assertThat(withCompanions).as("the names of %s", asking[0]).isEqualTo(csdl);
-            if ("Staff".equals(asking[3])) {
-                assertThat(dax).as("a property the role may not see").doesNotContain("'Start'[Pier.Berths]");
+            if (asking[6] != null) {
+                assertThat(dax).as("a property the role may not see").doesNotContain((String) asking[6]);
             }
             assertThat(companions).as("the companions of %s bind", asking[0])
-                    .allSatisfy(name -> assertThat(TabularModelBuilder.build(reader, world.cube(cube))
+                    .allSatisfy(name -> assertThat(TabularModelBuilder.build(reader, world.cube(cube), view)
                             .formatString(name.substring(1, name.length() - 1))).isPresent());
         }
     }

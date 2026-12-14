@@ -38,6 +38,7 @@ import org.eclipse.daanse.dax.parser.api.DaxParserProvider;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.tabular.TableView;
 
 /**
  * Executes DAX queries on an OLAP connection: parses the query, binds it to
@@ -48,6 +49,7 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
 
     private final Connection connection;
     private final Optional<String> cube;
+    private final Optional<String> view;
     private final DaxParserProvider parsers;
     private final ScheduledExecutorService timeouts;
 
@@ -57,10 +59,11 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
     private volatile QueryControl control;
     private volatile boolean closed;
 
-    DaxQueryStatementImpl(Connection connection, Optional<String> cube, DaxParserProvider parsers,
-            ScheduledExecutorService timeouts) {
+    DaxQueryStatementImpl(Connection connection, Optional<String> cube, Optional<String> view,
+            DaxParserProvider parsers, ScheduledExecutorService timeouts) {
         this.connection = Objects.requireNonNull(connection, "connection");
         this.cube = cube;
+        this.view = view;
         this.parsers = parsers;
         this.timeouts = timeouts;
     }
@@ -94,7 +97,7 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
         query.startTimer(timeouts, timeout);
         try {
             DaxStatement statement = parse(daxText);
-            TabularModel model = TabularModelBuilder.build(connection.getCatalogReader(), cube());
+            TabularModel model = TabularModelBuilder.build(connection.getCatalogReader(), cube(), view());
             QueryPlan plan = new Binder(model, parameters).bind(statement);
             query.check();
             result = new DaxResultImpl(plan.evaluates(), model.cube(), new MdxRunner(connection, query), query);
@@ -125,6 +128,15 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
             // Analysis Services: 0xC10E0002 "Parser: The syntax for '...' is incorrect."
             throw new DaxSyntaxException(message, SYNTAX_INCORRECT,
                     placed ? new DaxException.Location(e.line(), e.column()) : null, e);
+        }
+    }
+
+    /** @return the view the caller's connection chooses, the dimensions' by default */
+    private TableView view() throws DaxSemanticException {
+        try {
+            return TableView.of(view.orElse(null));
+        } catch (IllegalArgumentException e) {
+            throw new DaxSemanticException(e.getMessage());
         }
     }
 
