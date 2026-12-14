@@ -50,17 +50,18 @@ class TheRowsOfAParentChildTableTest {
     void everyMemberIsARowWithTheNamesOfItsPath() throws Exception {
         Dax.Answer answer = dax.ask(OFFICE.connection(), "EVALUATE 'Staff'");
 
-        assertThat(answer.columns()).containsExactly("Staff[Staff RowNumber]", "Staff[Staff Level 02.Key0]",
-                "Staff[Staff Level 02]", "Staff[Staff Level 03.Key0]", "Staff[Staff Level 03]",
-                "Staff[Staff Level 04.Key0]", "Staff[Staff Level 04]");
+        assertThat(answer.columns()).as("the row number tells the rows apart, no column of the answer")
+                .containsExactly("Staff[Staff Level 02.Key0]", "Staff[Staff Level 02]", "Staff[Staff Level 02.Room]",
+                        "Staff[Staff Level 03.Key0]", "Staff[Staff Level 03]", "Staff[Staff Level 03.Room]",
+                        "Staff[Staff Level 04.Key0]", "Staff[Staff Level 04]", "Staff[Staff Level 04.Room]");
         List<List<Object>> names = new ArrayList<>();
         for (List<Object> row : answer.rows()) {
-            names.add(Arrays.asList(row.get(2), row.get(4), row.get(6)));
+            names.add(Arrays.asList(row.get(1), row.get(4), row.get(7)));
         }
         assertThat(names).containsExactlyInAnyOrder(Arrays.asList("Berger", null, null),
                 Arrays.asList("Berger", "Kowalski", null), Arrays.asList("Berger", "Kowalski", "Nowak"),
                 Arrays.asList("Lehmann", null, null));
-        assertThat(answer.rows()).extracting(row -> row.get(0)).doesNotContainNull().doesNotHaveDuplicates();
+        assertThat(answer.rows()).doesNotHaveDuplicates();
     }
 
     @Test

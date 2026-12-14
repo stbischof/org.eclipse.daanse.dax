@@ -105,13 +105,14 @@ class TheCubeAsTablesTest {
     }
 
     @Test
-    void aWholeTableGivesTheKeysAndTheNamesOfItsAttributes() throws Exception {
+    void aWholeTableGivesEveryColumnOfItsAttributes() throws Exception {
         Dax.Answer answer = ask("EVALUATE 'Boarding' ORDER BY 'Boarding'[Harbour.Key0]");
 
         assertThat(answer.columns()).containsExactly("Boarding[Village]", "Boarding[Harbour.Key0]",
-                "Boarding[Harbour]");
-        assertThat(answer.rows()).containsExactly(List.of("Lübbenau", 11L, "Altstadt"),
-                List.of("Lübbenau", 12L, "Lehde"), List.of("Burg", 21L, "Kauper"));
+                "Boarding[Harbour]", "Boarding[Harbour.Value]", "Boarding[Harbour.Waterway]", "Boarding[Harbour.Punts]");
+        assertThat(answer.rows()).containsExactly(List.of("Lübbenau", 11L, "Altstadt", 40L, "Hauptspree", 30L),
+                List.of("Lübbenau", 12L, "Lehde", 25L, "Lehder Fließ", 12L),
+                List.of("Burg", 21L, "Kauper", 18L, "Südumfluter", 8L));
     }
 
     @Test

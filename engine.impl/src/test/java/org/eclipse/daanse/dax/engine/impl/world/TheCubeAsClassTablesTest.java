@@ -59,9 +59,11 @@ class TheCubeAsClassTablesTest {
         Dax.Answer harbours = byClasses(SPREEWALD_BY_CLASSES,
                 "EVALUATE 'Harbour (Landing)' ORDER BY 'Harbour (Landing)'[Key0]");
         assertThat(harbours.columns()).containsExactly("Harbour (Landing)[Key0]", "Harbour (Landing)[Harbour]",
+                "Harbour (Landing)[Value]", "Harbour (Landing)[Waterway]", "Harbour (Landing)[Punts]",
                 "Harbour (Landing)[Village]");
-        assertThat(harbours.rows()).containsExactly(List.of(11L, "Altstadt", "Lübbenau"),
-                List.of(12L, "Lehde", "Lübbenau"), List.of(21L, "Kauper", "Burg"));
+        assertThat(harbours.rows()).containsExactly(List.of(11L, "Altstadt", 40L, "Hauptspree", 30L, "Lübbenau"),
+                List.of(12L, "Lehde", 25L, "Lehder Fließ", 12L, "Lübbenau"),
+                List.of(21L, "Kauper", 18L, "Südumfluter", 8L, "Burg"));
     }
 
     @Test
@@ -103,8 +105,8 @@ class TheCubeAsClassTablesTest {
                     "lakes", COUNTROWS('Lake (Finish)'))
                 """).rows()).containsExactly(List.of(20L, 2L, 2L));
         assertThat(byClasses(LAKES_BY_CLASSES, "EVALUATE 'Pier (Finish)' ORDER BY 'Pier (Finish)'[Key0]").rows())
-                .containsExactly(List.of(101L, "Großkoschen", "Senftenberger See"),
-                        List.of(201L, "Uhyst", "Bärwalder See"));
+                .containsExactly(List.of(101L, "Großkoschen", 120L, "south", 14L, "Senftenberger See"),
+                        List.of(201L, "Uhyst", 60L, "east", 6L, "Bärwalder See"));
     }
 
     @Test

@@ -86,12 +86,12 @@ class TheRowsOfADimensionTableTest {
     void aWholeTableHasARowForEachMemberOfItsKeyAttribute() throws Exception {
         Dax.Answer answer = dax.ask(ELBE.connection(), "EVALUATE 'Ferry' ORDER BY 'Ferry'[Ferry.Key0]");
 
-        assertThat(answer.columns()).containsExactly("Ferry[State]", "Ferry[Ferry.Key0]", "Ferry[Ferry]",
-                "Ferry[Operator]");
-        assertThat(answer.rows()).containsExactly(List.of("Sachsen", 1L, "Pillnitz", "Elbfähren Ost"),
-                List.of("Sachsen", 2L, "Johannstadt", "Elbfähren Ost"),
-                List.of("Sachsen-Anhalt", 3L, "Coswig", "Elbfähren West"),
-                List.of("Sachsen-Anhalt", 4L, "Aken", "Elbfähren West"));
+        assertThat(answer.columns()).containsExactly("Ferry[State]", "Ferry[State.ElbeKm]", "Ferry[Ferry.Key0]",
+                "Ferry[Ferry]", "Ferry[Ferry.Value]", "Ferry[Operator]");
+        assertThat(answer.rows()).containsExactly(List.of("Sachsen", 179L, 1L, "Pillnitz", 12L, "Elbfähren Ost"),
+                List.of("Sachsen", 179L, 2L, "Johannstadt", 0L, "Elbfähren Ost"),
+                List.of("Sachsen-Anhalt", 302L, 3L, "Coswig", 8L, "Elbfähren West"),
+                List.of("Sachsen-Anhalt", 302L, 4L, "Aken", 10L, "Elbfähren West"));
     }
 
     @Test
