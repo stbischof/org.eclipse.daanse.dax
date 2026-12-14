@@ -129,6 +129,25 @@ class TheRowsOfADimensionTableTest {
                 List.of("Elbfähren West", 2L, 18L, 35.0));
     }
 
+    /** Distinct values that no member stands for are counted over the rows too. */
+    @Test
+    void theDistinctValuesOfAValueOrAPropertyAreCountedOverTheRows() throws Exception {
+        assertThat(dax.ask(ELBE.connection(), """
+                EVALUATE ROW("lengths", DISTINCTCOUNT('Ferry'[State.ElbeKm]), "cars", DISTINCTCOUNT('Ferry'[Ferry.Value]))
+                """).rows()).containsExactly(List.of(2L, 4L));
+        assertThat(dax.ask(ELBE.connection(), """
+                EVALUATE SUMMARIZECOLUMNS('Ferry'[Operator], "lengths", DISTINCTCOUNT('Ferry'[State.ElbeKm]))
+                ORDER BY 'Ferry'[Operator]
+                """).rows()).containsExactly(List.of("Elbfähren Ost", 1L), List.of("Elbfähren West", 1L));
+    }
+
+    @Test
+    void aDistinctCountOfValuesWithinAnExpressionIsNotSupportedYet() {
+        assertThatExceptionOfType(DaxSemanticException.class).isThrownBy(() -> dax.ask(ELBE.connection(),
+                "EVALUATE ROW(\"x\", DISTINCTCOUNT('Ferry'[Ferry.Value]) > 3)"))
+                .withMessageContaining("DISTINCTCOUNT of a value or property column within an expression");
+    }
+
     @Test
     void aSumOfTextIsRefusedAsAnalysisServicesRefusesIt() {
         assertThatExceptionOfType(DaxSemanticException.class)
