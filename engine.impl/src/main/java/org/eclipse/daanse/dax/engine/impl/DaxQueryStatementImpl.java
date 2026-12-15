@@ -96,7 +96,9 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
         query.startTimer(timeouts, timeout);
         try {
             DaxStatement statement = parse(daxText);
-            TabularModel model = TabularModelBuilder.build(connection.getCatalogReader(), cube(), view());
+            Target target = target();
+            TabularModel model = TabularModelBuilder.build(connection.getCatalogReader(), target.cube(),
+                    target.view());
             // FORMAT writes in the connection's language, as XMLA's LocaleIdentifier gives it
             Locale locale = connection.getLocale() != null ? connection.getLocale() : Locale.US;
             QueryPlan plan = new Binder(model, parameters, locale).bind(statement);
@@ -152,22 +154,43 @@ final class DaxQueryStatementImpl implements DaxQueryStatement {
         return line > lastLine || line == lastLine && column > lastColumn;
     }
 
-    /** @return the view the context of the connection is set to, the dimensions' by default */
-    private TableView view() throws DaxSemanticException {
+    /** The cube a query reads and the view its tables are named in. */
+    private record Target(Cube cube, TableView view) {
+    }
+
+    /**
+     * The cube the property {@code Cube} names, or the only one, in the view the context of the connection is set
+     * to; where it names a perspective, the perspective's cube, in the view the server added the perspective for, else
+     * in the cube's (with the view Both a cube shows under its own name as its dimensions).
+     */
+    private Target target() throws DaxSemanticException {
+        TableView view;
         try {
-            return connection.getContext().getConfig().tableView();
+            view = connection.getContext().getConfig().tableView();
         } catch (IllegalArgumentException e) {
             throw new DaxSemanticException(e.getMessage());
         }
+        if (cube.isPresent()) {
+            CatalogReader reader = connection.getCatalogReader();
+            Optional<Cube> named = reader.getCubes().stream().filter(c -> c.getName().equalsIgnoreCase(cube.get()))
+                    .findFirst();
+            if (named.isPresent()) {
+                return new Target(named.get(), view.ofTheCube());
+            }
+            Optional<org.eclipse.daanse.olap.api.element.Perspective> perspective = reader.getPerspectives().stream()
+                    .filter(p -> p.getName().equalsIgnoreCase(cube.get())).findFirst();
+            if (perspective.isPresent()) {
+                return new Target(perspective.get().getCube(),
+                        perspective.get().tableView().orElse(view.ofTheCube()));
+            }
+            throw new DaxSemanticException("the cube '" + cube.get() + "' does not exist");
+        }
+        return new Target(cube(), view.ofTheCube());
     }
 
     private Cube cube() throws DaxSemanticException {
         CatalogReader reader = connection.getCatalogReader();
         List<Cube> cubes = reader.getCubes();
-        if (cube.isPresent()) {
-            return cubes.stream().filter(c -> c.getName().equalsIgnoreCase(cube.get())).findFirst()
-                    .orElseThrow(() -> new DaxSemanticException("the cube '" + cube.get() + "' does not exist"));
-        }
         if (cubes.size() != 1) {
             // neither [MS-SSAS] nor ADOMD.NET has a rule choosing one of several: it is refused, not guessed
             throw new DaxSemanticException("the catalog has " + cubes.size() + " cubes and the query names none: set"
