@@ -42,10 +42,10 @@ class AReferenceReadsWhatIdentifiesTheMemberTest {
                     .level("District", l -> l.columns(LevelColumns.of(column("district", ValueKind.STRING))))
                     .level("Town", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("town_id", ValueKind.INTEGER)), column("town", ValueKind.STRING), null,
-                            null, List.of(), null)))
+                            List.of(), null)))
                     .level("Bakery", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("bakery_id", ValueKind.INTEGER)), column("bakery_name", ValueKind.STRING),
-                            null, null, List.of(), null)))))
+                            null, List.of(), null)))))
             .measure("Loaves")).build(), store -> {
                 store.members("Bakery").addPath(MemberSpec.of("Mittelsachsen"), MemberSpec.of(1, "Lichtenau"),
                         MemberSpec.of(11, "Bäckerei am Markt"));

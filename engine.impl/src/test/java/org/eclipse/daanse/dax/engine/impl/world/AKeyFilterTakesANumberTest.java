@@ -40,7 +40,7 @@ class AKeyFilterTakesANumberTest {
                     .rows(RelationalSource.Table.of(MILLS), column("mill", ValueKind.STRING))
                     .level("District", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("district_id", ValueKind.INTEGER)), column("district", ValueKind.STRING),
-                            null, null, List.of(), null)))
+                            null, List.of(), null)))
                     .level("Mill", l -> l.columns(LevelColumns.of(column("mill", ValueKind.STRING))))))
             .measure("Sacks")).build(), store -> {
                 store.members("Mill").addPath(MemberSpec.of(1, "Aurich"), MemberSpec.of("Stiftsmühle"));
